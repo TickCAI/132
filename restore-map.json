@@ -1,0 +1,962 @@
+{
+  "generatedAt": "2026-12-02T15:25:54.942Z",
+  "stat": {
+    "js": 89,
+    "jsDeob": 95,
+    "jsFallback": 0,
+    "css": 7,
+    "cssFormatted": 7,
+    "inlineJs": 6,
+    "inlineCss": 3,
+    "copied": 2,
+    "patches": 1,
+    "failed": []
+  },
+  "excluded": [
+    "__probe.js",
+    "polaris-vendor/__probe_29412.js"
+  ],
+  "entries": [
+    {
+      "src": "danmaku-overlay.html",
+      "dest": "danmaku-overlay.html",
+      "kind": "html",
+      "inlineJs": 1,
+      "inlineCss": 1
+    },
+    {
+      "src": "dist\\solid\\polaris-solid.js",
+      "dest": "dist\\solid\\polaris-solid.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1064,
+      "from": 108603,
+      "to": 206789
+    },
+    {
+      "src": "index.html",
+      "dest": "index.html",
+      "kind": "html",
+      "inlineJs": 3,
+      "inlineCss": 1
+    },
+    {
+      "src": "js\\agreement.js",
+      "dest": "js\\agreement.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 389,
+      "from": 71280,
+      "to": 26853
+    },
+    {
+      "src": "js\\ai-assistant.js",
+      "dest": "js\\ai-assistant.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 7997,
+      "from": 1609196,
+      "to": 1507831
+    },
+    {
+      "src": "js\\apple-tv-poster-home.js",
+      "dest": "js\\apple-tv-poster-home.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 746,
+      "from": 193808,
+      "to": 50532
+    },
+    {
+      "src": "js\\blurhash.js",
+      "dest": "js\\blurhash.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 268,
+      "from": 45570,
+      "to": 10741
+    },
+    {
+      "src": "js\\cinema-v10.js",
+      "dest": "js\\cinema-v10.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1284,
+      "from": 226455,
+      "to": 189775
+    },
+    {
+      "src": "js\\clear-timer.js",
+      "dest": "js\\clear-timer.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 74,
+      "from": 14076,
+      "to": 4296
+    },
+    {
+      "src": "js\\cloud-browser-v12.js",
+      "dest": "js\\cloud-browser-v12.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 4849,
+      "from": 921536,
+      "to": 921954
+    },
+    {
+      "src": "js\\core\\01-cinema-security.js",
+      "dest": "js\\core\\01-cinema-security.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 182,
+      "from": 50491,
+      "to": 14517
+    },
+    {
+      "src": "js\\core\\02-elite-protection.js",
+      "dest": "js\\core\\02-elite-protection.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 97,
+      "from": 25088,
+      "to": 7014
+    },
+    {
+      "src": "js\\core\\03-frontend-var-protection.js",
+      "dest": "js\\core\\03-frontend-var-protection.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 147,
+      "from": 31620,
+      "to": 9353
+    },
+    {
+      "src": "js\\core\\04-playback-permission.js",
+      "dest": "js\\core\\04-playback-permission.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 83,
+      "from": 21122,
+      "to": 7066
+    },
+    {
+      "src": "js\\core\\05-graceful-degradation.js",
+      "dest": "js\\core\\05-graceful-degradation.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 73,
+      "from": 17821,
+      "to": 6059
+    },
+    {
+      "src": "js\\core\\06-security-status-ui.js",
+      "dest": "js\\core\\06-security-status-ui.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 165,
+      "from": 32072,
+      "to": 7546
+    },
+    {
+      "src": "js\\core\\07-bootstrap-glue.js",
+      "dest": "js\\core\\07-bootstrap-glue.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 419,
+      "from": 128609,
+      "to": 35257
+    },
+    {
+      "src": "js\\core\\08-cloud-feature.js",
+      "dest": "js\\core\\08-cloud-feature.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 3982,
+      "from": 704018,
+      "to": 718552
+    },
+    {
+      "src": "js\\core\\09-poster-wall.js",
+      "dest": "js\\core\\09-poster-wall.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 15123,
+      "from": 2756055,
+      "to": 2783395
+    },
+    {
+      "src": "js\\cos-welcome-card.js",
+      "dest": "js\\cos-welcome-card.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 62,
+      "from": 13489,
+      "to": 2518
+    },
+    {
+      "src": "js\\device-manager.js",
+      "dest": "js\\device-manager.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 128,
+      "from": 30833,
+      "to": 7608
+    },
+    {
+      "src": "js\\early-boot.js",
+      "dest": "js\\early-boot.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 95,
+      "from": 22336,
+      "to": 7209
+    },
+    {
+      "src": "js\\emby-session-lifecycle.js",
+      "dest": "js\\emby-session-lifecycle.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 195,
+      "from": 41743,
+      "to": 14039
+    },
+    {
+      "src": "js\\feature-modules-2026.js",
+      "dest": "js\\feature-modules-2026.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 196,
+      "from": 46730,
+      "to": 12509
+    },
+    {
+      "src": "js\\inline-block-19.js",
+      "dest": "js\\inline-block-19.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 261,
+      "from": 56805,
+      "to": 10751
+    },
+    {
+      "src": "js\\ipc-shim.js",
+      "dest": "js\\ipc-shim.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 598,
+      "from": 87020,
+      "to": 74203
+    },
+    {
+      "src": "js\\lib-category-browser.js",
+      "dest": "js\\lib-category-browser.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1574,
+      "from": 170460,
+      "to": 150581
+    },
+    {
+      "src": "js\\lib-nav-server.js",
+      "dest": "js\\lib-nav-server.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 141,
+      "from": 25129,
+      "to": 6130
+    },
+    {
+      "src": "js\\lib-search-focus.js",
+      "dest": "js\\lib-search-focus.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 106,
+      "from": 14343,
+      "to": 2947
+    },
+    {
+      "src": "js\\liquid-glass.js",
+      "dest": "js\\liquid-glass.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 371,
+      "from": 82155,
+      "to": 21544
+    },
+    {
+      "src": "js\\mount-binding.js",
+      "dest": "js\\mount-binding.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 294,
+      "from": 62601,
+      "to": 15479
+    },
+    {
+      "src": "js\\mpv-controller-ui.js",
+      "dest": "js\\mpv-controller-ui.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 599,
+      "from": 107523,
+      "to": 31004
+    },
+    {
+      "src": "js\\mpv-hotkey-settings.js",
+      "dest": "js\\mpv-hotkey-settings.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 494,
+      "from": 88809,
+      "to": 19267
+    },
+    {
+      "src": "js\\nfo-engine.js",
+      "dest": "js\\nfo-engine.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 939,
+      "from": 174542,
+      "to": 43629
+    },
+    {
+      "src": "js\\nfo-render.js",
+      "dest": "js\\nfo-render.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 408,
+      "from": 86259,
+      "to": 27887
+    },
+    {
+      "src": "js\\onboarding-guide.js",
+      "dest": "js\\onboarding-guide.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 127,
+      "from": 28604,
+      "to": 7139
+    },
+    {
+      "src": "js\\parallel-decode-pause.js",
+      "dest": "js\\parallel-decode-pause.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 70,
+      "from": 9964,
+      "to": 2381
+    },
+    {
+      "src": "js\\polaris-autosync.js",
+      "dest": "js\\polaris-autosync.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 36,
+      "from": 3120,
+      "to": 704
+    },
+    {
+      "src": "js\\polaris-census-data.js",
+      "dest": "js\\polaris-census-data.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 20,
+      "from": 1700,
+      "to": 272
+    },
+    {
+      "src": "js\\polaris-cv-render.js",
+      "dest": "js\\polaris-cv-render.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1337,
+      "from": 272811,
+      "to": 70084
+    },
+    {
+      "src": "js\\polaris-frontend-smoke-test.js",
+      "dest": "js\\polaris-frontend-smoke-test.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 98,
+      "from": 16536,
+      "to": 3966
+    },
+    {
+      "src": "js\\polaris-horizontal-scroll.js",
+      "dest": "js\\polaris-horizontal-scroll.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 383,
+      "from": 66910,
+      "to": 15429
+    },
+    {
+      "src": "js\\polaris-img-proxy.js",
+      "dest": "js\\polaris-img-proxy.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 268,
+      "from": 41759,
+      "to": 9714
+    },
+    {
+      "src": "js\\polaris-module-census.js",
+      "dest": "js\\polaris-module-census.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 124,
+      "from": 30652,
+      "to": 6639
+    },
+    {
+      "src": "js\\polaris-settings-restore.js",
+      "dest": "js\\polaris-settings-restore.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 104,
+      "from": 18032,
+      "to": 4893
+    },
+    {
+      "src": "js\\polaris-shipgate.js",
+      "dest": "js\\polaris-shipgate.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 125,
+      "from": 19593,
+      "to": 4592
+    },
+    {
+      "src": "js\\polaris-ui-mode.js",
+      "dest": "js\\polaris-ui-mode.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 237,
+      "from": 65341,
+      "to": 17578
+    },
+    {
+      "src": "js\\pro-stage.js",
+      "dest": "js\\pro-stage.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 86,
+      "from": 17742,
+      "to": 3604
+    },
+    {
+      "src": "js\\pw-nav-near.js",
+      "dest": "js\\pw-nav-near.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 69,
+      "from": 12643,
+      "to": 3639
+    },
+    {
+      "src": "js\\pw-userbar-pill.js",
+      "dest": "js\\pw-userbar-pill.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 379,
+      "from": 98339,
+      "to": 25221
+    },
+    {
+      "src": "js\\server-brand-svg.js",
+      "dest": "js\\server-brand-svg.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 479,
+      "from": 91669,
+      "to": 68822
+    },
+    {
+      "src": "js\\strm-resolver.js",
+      "dest": "js\\strm-resolver.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 457,
+      "from": 140597,
+      "to": 40385
+    },
+    {
+      "src": "js\\tmdb-config.js",
+      "dest": "js\\tmdb-config.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 249,
+      "from": 60537,
+      "to": 20113
+    },
+    {
+      "src": "js\\tracking-module.js",
+      "dest": "js\\tracking-module.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1007,
+      "from": 147263,
+      "to": 125314
+    },
+    {
+      "src": "js\\tray-tooltip.js",
+      "dest": "js\\tray-tooltip.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 47,
+      "from": 10838,
+      "to": 3300
+    },
+    {
+      "src": "js\\voice-danmaku.js",
+      "dest": "js\\voice-danmaku.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 562,
+      "from": 174303,
+      "to": 44679
+    },
+    {
+      "src": "mpv-overlay.html",
+      "dest": "mpv-overlay.html",
+      "kind": "html",
+      "inlineJs": 2,
+      "inlineCss": 1
+    },
+    {
+      "src": "polaris-vendor\\anitomyscript.bundle.min.js",
+      "dest": "polaris-vendor\\anitomyscript.bundle.min.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 539,
+      "from": 45231,
+      "to": 89732
+    },
+    {
+      "src": "polaris-vendor\\anitomyscript.wasm",
+      "dest": "polaris-vendor\\anitomyscript.wasm",
+      "kind": "asset"
+    },
+    {
+      "src": "polaris-vendor\\polaris-ai-arbiter.js",
+      "dest": "polaris-vendor\\polaris-ai-arbiter.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 74,
+      "from": 16855,
+      "to": 20732
+    },
+    {
+      "src": "polaris-vendor\\polaris-alias-store.js",
+      "dest": "polaris-vendor\\polaris-alias-store.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 44,
+      "from": 8723,
+      "to": 10806
+    },
+    {
+      "src": "polaris-vendor\\polaris-anidb-titles.js",
+      "dest": "polaris-vendor\\polaris-anidb-titles.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 21,
+      "from": 3109,
+      "to": 4353
+    },
+    {
+      "src": "polaris-vendor\\polaris-anime-map.js",
+      "dest": "polaris-vendor\\polaris-anime-map.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 34,
+      "from": 8131,
+      "to": 11195
+    },
+    {
+      "src": "polaris-vendor\\polaris-anitomy.js",
+      "dest": "polaris-vendor\\polaris-anitomy.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 35,
+      "from": 6099,
+      "to": 8077
+    },
+    {
+      "src": "polaris-vendor\\polaris-bangumi.js",
+      "dest": "polaris-vendor\\polaris-bangumi.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 56,
+      "from": 13784,
+      "to": 18476
+    },
+    {
+      "src": "polaris-vendor\\polaris-cascade.js",
+      "dest": "polaris-vendor\\polaris-cascade.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 35,
+      "from": 8984,
+      "to": 11149
+    },
+    {
+      "src": "polaris-vendor\\polaris-cjk-dice.js",
+      "dest": "polaris-vendor\\polaris-cjk-dice.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 23,
+      "from": 4111,
+      "to": 5185
+    },
+    {
+      "src": "polaris-vendor\\polaris-corrections.js",
+      "dest": "polaris-vendor\\polaris-corrections.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 34,
+      "from": 5283,
+      "to": 6878
+    },
+    {
+      "src": "polaris-vendor\\polaris-debug-panel.js",
+      "dest": "polaris-vendor\\polaris-debug-panel.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 145,
+      "from": 41731,
+      "to": 53895
+    },
+    {
+      "src": "polaris-vendor\\polaris-episode-binding.js",
+      "dest": "polaris-vendor\\polaris-episode-binding.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 15,
+      "from": 1975,
+      "to": 2669
+    },
+    {
+      "src": "polaris-vendor\\polaris-episode-debug.js",
+      "dest": "polaris-vendor\\polaris-episode-debug.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 102,
+      "from": 34940,
+      "to": 40647
+    },
+    {
+      "src": "polaris-vendor\\polaris-field-merge.js",
+      "dest": "polaris-vendor\\polaris-field-merge.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 62,
+      "from": 9683,
+      "to": 12967
+    },
+    {
+      "src": "polaris-vendor\\polaris-hanzi-st.js",
+      "dest": "polaris-vendor\\polaris-hanzi-st.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 18,
+      "from": 2902,
+      "to": 3897
+    },
+    {
+      "src": "polaris-vendor\\polaris-idb.js",
+      "dest": "polaris-vendor\\polaris-idb.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 40,
+      "from": 6652,
+      "to": 9339
+    },
+    {
+      "src": "polaris-vendor\\polaris-identity.js",
+      "dest": "polaris-vendor\\polaris-identity.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 111,
+      "from": 3515,
+      "to": 4446
+    },
+    {
+      "src": "polaris-vendor\\polaris-library-core.js",
+      "dest": "polaris-vendor\\polaris-library-core.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 1038,
+      "from": 247868,
+      "to": 314301
+    },
+    {
+      "src": "polaris-vendor\\polaris-library-editor-ui.js",
+      "dest": "polaris-vendor\\polaris-library-editor-ui.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 300,
+      "from": 91629,
+      "to": 110850
+    },
+    {
+      "src": "polaris-vendor\\polaris-library-editor.js",
+      "dest": "polaris-vendor\\polaris-library-editor.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 273,
+      "from": 80037,
+      "to": 98824
+    },
+    {
+      "src": "polaris-vendor\\polaris-library-idb.js",
+      "dest": "polaris-vendor\\polaris-library-idb.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 63,
+      "from": 15827,
+      "to": 20833
+    },
+    {
+      "src": "polaris-vendor\\polaris-library-policy.js",
+      "dest": "polaris-vendor\\polaris-library-policy.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 48,
+      "from": 12291,
+      "to": 14994
+    },
+    {
+      "src": "polaris-vendor\\polaris-manami.js",
+      "dest": "polaris-vendor\\polaris-manami.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 37,
+      "from": 5182,
+      "to": 7041
+    },
+    {
+      "src": "polaris-vendor\\polaris-match-policy.js",
+      "dest": "polaris-vendor\\polaris-match-policy.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 38,
+      "from": 10236,
+      "to": 12220
+    },
+    {
+      "src": "polaris-vendor\\polaris-neighbor.js",
+      "dest": "polaris-vendor\\polaris-neighbor.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 26,
+      "from": 4408,
+      "to": 5559
+    },
+    {
+      "src": "polaris-vendor\\polaris-nfo-adapter.js",
+      "dest": "polaris-vendor\\polaris-nfo-adapter.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 21,
+      "from": 1484,
+      "to": 1963
+    },
+    {
+      "src": "polaris-vendor\\polaris-nfo.js",
+      "dest": "polaris-vendor\\polaris-nfo.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 44,
+      "from": 9102,
+      "to": 11976
+    },
+    {
+      "src": "polaris-vendor\\polaris-quality-tags.js",
+      "dest": "polaris-vendor\\polaris-quality-tags.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 26,
+      "from": 5768,
+      "to": 7075
+    },
+    {
+      "src": "polaris-vendor\\polaris-scrape-model.js",
+      "dest": "polaris-vendor\\polaris-scrape-model.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 153,
+      "from": 42590,
+      "to": 52321
+    },
+    {
+      "src": "polaris-vendor\\polaris-source-binding.js",
+      "dest": "polaris-vendor\\polaris-source-binding.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 20,
+      "from": 2946,
+      "to": 3684
+    },
+    {
+      "src": "polaris-vendor\\polaris-sync-rest.js",
+      "dest": "polaris-vendor\\polaris-sync-rest.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 37,
+      "from": 10368,
+      "to": 13860
+    },
+    {
+      "src": "polaris-vendor\\polaris-ui-topN.js",
+      "dest": "polaris-vendor\\polaris-ui-topN.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 34,
+      "from": 6888,
+      "to": 9297
+    },
+    {
+      "src": "polaris-vendor\\polaris-words.js",
+      "dest": "polaris-vendor\\polaris-words.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 67,
+      "from": 15560,
+      "to": 21128
+    },
+    {
+      "src": "polaris-vendor\\polaris-xem.js",
+      "dest": "polaris-vendor\\polaris-xem.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 36,
+      "from": 8981,
+      "to": 12286
+    },
+    {
+      "src": "polaris-vendor\\_polaris-init.js",
+      "dest": "polaris-vendor\\_polaris-init.js",
+      "kind": "js",
+      "deobfuscated": true,
+      "ms": 21,
+      "from": 4134,
+      "to": 5486
+    },
+    {
+      "src": "styles\\main.css",
+      "dest": "styles\\main.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\mid.css",
+      "dest": "styles\\mid.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\mpv-hotkeys.css",
+      "dest": "styles\\mpv-hotkeys.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\nav-fangan1.css",
+      "dest": "styles\\nav-fangan1.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\polaris-library-editor.css",
+      "dest": "styles\\polaris-library-editor.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\polaris-mark.png",
+      "dest": "styles\\polaris-mark.png",
+      "kind": "asset"
+    },
+    {
+      "src": "styles\\tail.css",
+      "dest": "styles\\tail.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "src": "styles\\tracking.css",
+      "dest": "styles\\tracking.css",
+      "kind": "css",
+      "formatted": true
+    },
+    {
+      "kind": "source-patch",
+      "reason": "danmaku-overlay: font-family fallback list was invalid JS object syntax"
+    },
+    {
+      "src": "danmaku-overlay inline script 1",
+      "dest": "src/inline/danmaku-overlay-01.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 48977,
+      "to": 46822
+    },
+    {
+      "src": "index inline script 1",
+      "dest": "src/inline/index-01.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 3728,
+      "to": 3694
+    },
+    {
+      "src": "index inline script 2",
+      "dest": "src/inline/index-02.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 1940,
+      "to": 1914
+    },
+    {
+      "src": "index inline script 3",
+      "dest": "src/inline/index-03.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 2023,
+      "to": 1935
+    },
+    {
+      "src": "mpv-overlay inline script 1",
+      "dest": "src/inline/mpv-overlay-01.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 1399,
+      "to": 1399
+    },
+    {
+      "src": "mpv-overlay inline script 2",
+      "dest": "src/inline/mpv-overlay-02.js",
+      "kind": "inline-js",
+      "deobfuscated": true,
+      "from": 410719,
+      "to": 430103
+    },
+    {
+      "src": "inline css",
+      "dest": "src/inline/danmaku-overlay-01.css",
+      "kind": "inline-css"
+    },
+    {
+      "src": "inline css",
+      "dest": "src/inline/index-01.css",
+      "kind": "inline-css"
+    },
+    {
+      "src": "inline css",
+      "dest": "src/inline/mpv-overlay-01.css",
+      "kind": "inline-css"
+    }
+  ]
+}

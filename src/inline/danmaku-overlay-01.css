@@ -1,0 +1,79 @@
+/* [合规] 已移除商业字体 @font-face，改用系统开源字体栈 */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  pointer-events: none; /* 空白区域穿透到MPV */
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+/* 弹幕容器 */
+#danmaku-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 每条弹幕 */
+.dm {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none; /* ★ 全部穿透，确保 setIgnoreMouseEvents forward:true 不会动态切换窗口透明性 */
+  font-family:
+    var(
+      --dm-font-family,
+      "Noto Sans SC",
+      "Source Han Sans SC",
+      "PingFang SC",
+      "Microsoft YaHei"
+    ),
+    "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei",
+    "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  font-weight: bold;
+  font-synthesis: none;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  /* [批3] 移除常驻 will-change: transform —— 改为按弹幕模式在 JS 中按需设置
+       (滚动→transform / 静态顶底→opacity), 避免静态弹幕白占 transform 合成层。 */
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* 全局暂停状态（MPV暂停时） */
+.dm.paused {
+  animation-play-state: paused !important;
+}
+
+/* 顶部/底部固定弹幕动画（淡入淡出） */
+@keyframes dm-static {
+  0% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
+   * ★★★ 滚动弹幕动画（动态生成，见 ensureScrollKeyframes()）★★★
+   *
+   * 子窗口方案下，MoveWindow 调整覆盖层物理尺寸后 CSS 的 100vw 值会随之变化，
+   * 但已经在运行的 CSS animation 不会重新解析 calc() 表达式——只有新创建的元素
+   * 才会拿到新的 100vw 值。因此改为 JS 动态生成 @keyframes，每次窗口宽度变化
+   * 时插入一套新的动画规则，新弹幕引用最新动画名，旧弹幕保留原有动画不受影响。
+   */

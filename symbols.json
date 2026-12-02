@@ -1,0 +1,2056 @@
+{
+  "generatedAt": "2026-12-02T15:25:54.942Z",
+  "total": 95,
+  "note": "自动推断的模块索引，用于弥补 _0x... 变量名不可读；不改变源码逻辑。",
+  "modules": [
+    {
+      "file": "dist/solid/polaris-solid.js",
+      "exports": [
+        "__cosLoginRebindFocus",
+        "PolarisSolid"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#libDropdownSearchInput",
+        "#trayDialogOverlay",
+        "#trayOptionMinimize",
+        "#trayOptionExit",
+        "#trayRememberCheckbox",
+        "#trayRememberLabel"
+      ],
+      "zhLabels": [
+        "[shellApi] electronAPI.invoke 不可用,channel=",
+        ">${r}源</span>",
+        "<div class=lib-loading-hint>点击上方\\",
+        "按钮登录 Emby/Jellyfin 服务器",
+        "该分类暂无内容",
+        "加载失败，请检查连接",
+        "请先连接媒体服务器",
+        "剧集",
+        "电影",
+        "<div class=pw-my-empty-inline style=width:100%;text-align:ce",
+        "连载中",
+        "已完结"
+      ]
+    },
+    {
+      "file": "js/agreement.js",
+      "exports": [
+        "_agreementTriggerSource"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#agreementOverlay",
+        "#agreementBody",
+        "#agreementContent",
+        "#agreementTitle",
+        "#agreementMeta",
+        "#tabIndicator",
+        "#agreementTabs",
+        "#bodyWrapper"
+      ],
+      "zhLabels": [
+        "用户服务协议",
+        "V1.0 · 2026年2月15日生效",
+        "同意\\",
+        "用户\\",
+        "您\\",
+        "开发者\\",
+        "我们\\",
+        "本软件\\",
+        "会员服务\\",
+        "关于\\",
+        "现状\\",
+        "可用\\"
+      ]
+    },
+    {
+      "file": "js/ai-assistant.js",
+      "exports": [
+        "getAiFortressHeaders",
+        "__AI_LAZY_LOADED__",
+        "__aiLazyIsInited__",
+        "__aiLazyInit__",
+        "__aiLazyTriggerAll__",
+        "__IMAGE_LRU_INSTALLED__",
+        "DeepIntentEngine",
+        "EmotionIntentRecognizer",
+        "ContextEllipsisCompleter",
+        "NegationIntentAnalyzer",
+        "TimeExpressionParser",
+        "ComparativeIntentRecognizer",
+        "ReferenceResolver",
+        "SemanticEnhancer"
+      ],
+      "ipcCommands": [
+        "ai_sign",
+        "omdb_api_key",
+        "save-ai-chat-history",
+        "save-screenshot",
+        "ai_chat_non_stream",
+        "ai_chat_stream"
+      ],
+      "domAnchors": [
+        "#aiSuggestions",
+        "#aiInput",
+        "#aiSendBtn",
+        "#posterWallContainer",
+        "#homeScreen",
+        "#aiAssistantWrapper",
+        "#aiChatArea",
+        "#aiCloseBtn",
+        "#aiClearBtn",
+        "#aiReportBtn",
+        "#aiToggleBtn",
+        "#aiHeaderAvatar",
+        "#aiTime",
+        "#aiGreeting"
+      ],
+      "zhLabels": [
+        "[AI Fortress] 签名获取失败，降级无签名模式:",
+        "],\n      暂停: [",
+        "],\n      继续: [",
+        "],\n      快进: [",
+        "],\n      快退: [",
+        "],\n      音量: [",
+        "],\n      大声: [",
+        "],\n      小声: [",
+        "],\n      静音: [",
+        "],\n      下一集: [",
+        "],\n      上一集: [",
+        "],\n      推荐: ["
+      ]
+    },
+    {
+      "file": "js/apple-tv-poster-home.js",
+      "exports": [
+        "__pwHomeAppleTvIntegrated",
+        "_showToast",
+        "pwResumePlay",
+        "pwShowDetail",
+        "pwCloseContinueAllSheet",
+        "pwCloseDetail",
+        "fetchMovieDetails",
+        "getDetailRequestId",
+        "svgForServerType",
+        "pwHomeInjectTrackArrows",
+        "getTmdbApiKey",
+        "tmdbSmartFetch",
+        "tmdbFetch",
+        "tmdbSmartFetchWithTimeout"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "待上映",
+        "同步中",
+        ">日历加载中…</div>",
+        "追剧中",
+        "查看库\\",
+        ">暂无追剧项目</div><div class=\\",
+        ">添加追剧后会在这里显示</div></div>",
+        "查询中…",
+        "最新",
+        "库内",
+        "未入库",
+        "服务器"
+      ]
+    },
+    {
+      "file": "js/blurhash.js",
+      "exports": [
+        "blurHashDecode",
+        "blurHashToDataURL",
+        "blurHashEncode",
+        "blurHashCache"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[BlurHash] 缓存保存失败",
+        "[BlurHash] 解码/编码库已加载（支持方式A+B）"
+      ]
+    },
+    {
+      "file": "js/cinema-v10.js",
+      "exports": [
+        "CinemaV10",
+        "__polarisProToken",
+        "__polarisLastMpvProStatus",
+        "_pwCloseAnchoredMenus",
+        "pwIsRecordingDisabled",
+        "polarisReloadRechargePlans",
+        "polarisRerenderRechargePlans",
+        "pwIsInDeletedKeys",
+        "pwIsSameRecord",
+        "pwLoadContinueWatching",
+        "ProGuard",
+        "ProStatusUI",
+        "polarisHandleProGate",
+        "DataIntegrity"
+      ],
+      "ipcCommands": [
+        "system-display-summary",
+        "license-clear",
+        "pro-auth-api-call",
+        "pro-verify-status",
+        "security-get-fingerprint"
+      ],
+      "domAnchors": [
+        "#v10UserProfile",
+        "#v10-profile-name",
+        "#v10-profile-avatar",
+        "#v10-login-layer",
+        "#v10-login-stage",
+        "#v10-identity-cluster",
+        "#v10-auth-container",
+        "#v10-focus-avatar",
+        "#v10-input-flux-container",
+        "#v10-input-username",
+        "#v10-input-email",
+        "#v10-input-password",
+        "#v10-input-confirm",
+        "#v10-btn-main-action"
+      ],
+      "zhLabels": [
+        "[CinemaV10] ✓ 用户系统已就绪",
+        "[CinemaV10] 会话签名验证异常:",
+        "[CinemaV10] 会话恢复成功:",
+        "[CinemaV10] 会话校验依赖未就绪，",
+        "秒后重试 (",
+        "[CinemaV10] 会话校验未完成，使用本地缓存数据恢复登录态:",
+        "[CinemaV10] 会话校验未恢复且无本地用户数据，保留localStorage:",
+        "[CinemaV10] 会话检查失败:",
+        "[CinemaV10] 会话检查异常，",
+        "[CinemaV10] _restoreCustomAvatar 失败:",
+        "认证通道返回空响应",
+        "[CinemaV10] 认证通道失败:"
+      ]
+    },
+    {
+      "file": "js/clear-timer.js",
+      "exports": [
+        "libCategoryCache"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#posterWallContainer",
+        "#libCardGrid"
+      ],
+      "zhLabels": [
+        "[B-6] ✓ 海报墙重开,已从内存恢复卡片 DOM"
+      ]
+    },
+    {
+      "file": "js/cloud-browser-v12.js",
+      "exports": [
+        "cbCurrentHero",
+        "_cbLastHeroPathByDir",
+        "cbGetCloudSourceKey",
+        "cbTmdbPersistentKey",
+        "cbHomeIsSelectedScanRoot",
+        "pwHomeCloudSelectionChanged",
+        "cd2ClearConfigSilent",
+        "_clShowConfirmDialog",
+        "cd2ShowConfigDialog",
+        "cd2GetWebdavAccounts",
+        "cd2GetSmbAccounts",
+        "cd2SetActiveWebdavAccount",
+        "cd2SetActiveSmbAccount",
+        "cd2RemoveWebdavAccount"
+      ],
+      "ipcCommands": [
+        "cloud-folder-favorites-write",
+        "nas-smb-list",
+        "nas-sftp-list",
+        "local-list-dir",
+        "cloud-folder-favorites-read",
+        "local-list-drives",
+        "nas-smb-connect",
+        "nas-sftp-connect",
+        "ffmpeg-probe",
+        "opensubtitles-compute-moviehash",
+        "opensubtitles-request",
+        "webdav-propfind",
+        "nas-dlna-browse",
+        "nas-sftp-get-play-url"
+      ],
+      "domAnchors": [
+        "#cbHeroBg",
+        "#cbHeroImgA",
+        "#cbHeroImgB",
+        "#cbHeroLogo",
+        "#cbHeroTitle",
+        "#cbHeroYear",
+        "#cbHeroGenre",
+        "#cbHeroDuration",
+        "#cbHeroSize",
+        "#cbHeroRating",
+        "#cbHeroDesc",
+        "#cbHeroBadges",
+        "#cbFilesGrid",
+        "#cbHeroFavoriteBtn"
+      ],
+      "zhLabels": [
+        "[cbLoadConfig] SMB配置读取失败:",
+        "[cbLoadConfig] SFTP配置读取失败:",
+        "已取消收藏文件夹",
+        "已收藏文件夹",
+        "请进入具体影视文件夹后再设为媒体库",
+        "媒体库模块尚未就绪",
+        "媒体库目录保存失败",
+        "已更新媒体库目录:",
+        "已加入媒体库目录:",
+        "DLNA目录校验失败",
+        "目录校验失败",
+        "本地目录校验失败"
+      ]
+    },
+    {
+      "file": "js/core/01-cinema-security.js",
+      "exports": [
+        "eval"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[Security] 时钟篡改检测已初始化",
+        "[Security] 服务器时间同步完成，偏移:",
+        "[Security] 服务器时间同步失败:",
+        "[Security] 🕐 检测到时钟篡改:",
+        "[Security] 检测到多实例运行",
+        "[Security] 检测到可疑行为:",
+        "[Security] 严重安全威胁！",
+        "[Security] localStorage写入:",
+        "[Security] 可疑的localStorage写入！",
+        "[Security] eval被调用",
+        "[Security] 🔐 前端安全模块已启动 (v",
+        "[Security] 盗版检测上报系统已初始化"
+      ]
+    },
+    {
+      "file": "js/core/02-elite-protection.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[EliteFrontend] ⚠️ 检测到 eval 被劫持",
+        "[EliteFrontend] ⚠️ eval 可能被替换",
+        "[EliteFrontend] ⚠️ 检测到 Function 被劫持",
+        "[EliteFrontend] ⚠️ Function 可能被替换",
+        "[EliteFrontend] ⚠️ 检测到",
+        "被修改",
+        "[EliteFrontend] ⚠️ 检测到安全威胁:",
+        "[EliteFrontend] 🚨 安全威胁次数过多！",
+        "[EliteFrontend] ⚠️ 检测到窗口大小异常变化",
+        "[EliteFrontend] ✓ 前端安全监控已启动",
+        "[EliteFrontend] 🛡️ 初始化前端多层反调试模块 v",
+        "[EliteFrontend] ✓ 前端多层反调试模块已激活"
+      ]
+    },
+    {
+      "file": "js/core/03-frontend-var-protection.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[VariableProtect] 解混淆失败",
+        "[VariableProtect] ⚠️ 尝试修改只读变量:",
+        "[VariableProtect] ⚠️ 检测到异常访问模式:",
+        "次访问在",
+        "ms 内",
+        "[VariableProtect] ⚠️ 尝试删除属性:",
+        "[VariableProtect] ⚠️ 尝试定义属性:",
+        "[VariableProtect] ✓ 已保护全局变量:",
+        "[VariableProtect] 无法保护",
+        "[VariableProtect] 🔒 初始化前端变量保护模块 v",
+        "[VariableProtect] ⚠️ 蜜罐访问:",
+        "[VariableProtect] ⚠️ 蜜罐写入尝试:"
+      ]
+    },
+    {
+      "file": "js/core/04-playback-permission.js",
+      "exports": [
+        "_deviceBlocked",
+        "_blockReason",
+        "PlaybackPermissionController"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[PlaybackPermission] 播放权限控制已初始化",
+        "设备已被封禁",
+        "[PlaybackPermission] 安全检查未通过",
+        "[PlaybackPermission] 权限检查错误:",
+        "[PlaybackPermission] 服务器验证失败，降级到本地验证",
+        "[PlaybackPermission] 播放被阻止:"
+      ]
+    },
+    {
+      "file": "js/core/05-graceful-degradation.js",
+      "exports": [
+        "GracefulDegradation"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[Degradation] 记录威胁:",
+        ")，当前级别:",
+        "[Degradation] 降级级别变化:",
+        "检测到异常行为，请确保您的使用符合服务条款。",
+        "由于检测到可疑活动，部分功能已被限制。",
+        "检测到严重异常行为，大部分功能已被限制。请联系客服。",
+        "由于严重违规行为，服务已被暂停。请联系客服解除限制。",
+        "[Degradation] 警告:",
+        "[Degradation] 所有功能已被阻止",
+        "[Degradation] 尝试重置降级状态...",
+        "[Degradation] 异常行为监控已启动"
+      ]
+    },
+    {
+      "file": "js/core/06-security-status-ui.js",
+      "exports": [
+        "SecurityStatusUI"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#securityStatusContainer",
+        "#securityStatusBadge",
+        "#securityStatusIcon",
+        "#securityStatusText",
+        "#qualityLimitBadge",
+        "#qualityLimitText"
+      ],
+      "zhLabels": [
+        "安全验证通过",
+        "检测到异常行为",
+        "功能受限",
+        "画质已降级",
+        "服务已暂停",
+        "[SecurityStatusUI] DOM元素未就绪",
+        "最高",
+        "[SecurityStatusUI] 状态更新: 级别",
+        "播放权限受限",
+        "[SecurityStatusUI] 事件监听已启动"
+      ]
+    },
+    {
+      "file": "js/core/07-bootstrap-glue.js",
+      "exports": [
+        "ipcRenderer",
+        "_isMpvPlaying",
+        "applySubtitleAutoConfig",
+        "pwShow",
+        "_mpvCloseGen",
+        "_showToast",
+        "_pwBeginMpvStartTransition",
+        "_pwMpvStartTransitionTimer",
+        "_pwEndMpvStartTransition",
+        "enterMpvModeUi",
+        "_mpvPlaying",
+        "currentVideoFilename",
+        "currentVideoTitle",
+        "_kopResolveDiscTarget"
+      ],
+      "ipcCommands": [
+        "window-start-resize-dragging",
+        "license-verify",
+        "disc-probe",
+        "take-pending-final-progress"
+      ],
+      "domAnchors": [
+        "#min-btn",
+        "#max-btn",
+        "#close-btn",
+        "#titlebar-pro-btn",
+        "#d-sub-s",
+        "#homeScreen",
+        "#posterWallContainer",
+        "#titleMain",
+        "#titleSub",
+        "#mpvSwitchBtn",
+        "#pwCloudBrowserPage",
+        "#cbFilesGrid"
+      ],
+      "zhLabels": [
+        "[MPV] 播放器已退出",
+        "超过大小上限",
+        "播放组件尚未就绪，请重试",
+        "[媒体有效性] PolarisLibrary 尚未就绪，本次播放前检查保守放行",
+        "[进度诊断] _handleMpvNormalClose 入口",
+        "[MPV关闭] 已更新云盘历史，进度:",
+        "[MPV关闭] 已更新播放历史，进度:",
+        "[MPV关闭] Emby 会话已终结, 位置:",
+        "[MPV关闭] PolarisEmbySessionLifecycle 未加载，已停止本地定时器",
+        "[MPV关闭] 清理 Emby 媒体状态失败:",
+        "[MPV关闭] 更新详情页状态失败:",
+        "[MPV关闭][E2] 已恢复起播来源页:"
+      ]
+    },
+    {
+      "file": "js/core/08-cloud-feature.js",
+      "exports": [
+        "API_BASE",
+        "__pwBuildMpvEpisodeThumbUrl",
+        "PLAYER_CONFIG",
+        "_playerConfigReady",
+        "_playerConfigLoaded",
+        "_polarisKeyRetryStarted",
+        "polarisReloadRechargePlans",
+        "polarisRerenderRechargePlans",
+        "_deviceBlocked",
+        "_blockReason",
+        "_firstLaunchVerifyStarted",
+        "_isTemporaryBlock",
+        "_retryVerification",
+        "checkBlacklist"
+      ],
+      "ipcCommands": [
+        "tmdb_set_budget",
+        "mpv-set-tmdb-config",
+        "get-app-version",
+        "proxy-get-url",
+        "proxy-preheat",
+        "proxy-cancel-url",
+        "proxy-clear-url",
+        "proxy-cache-status",
+        "proxy-get-stats",
+        "proxy-clear-all",
+        "cache-set-proxy-enabled",
+        "cache-get-settings",
+        "mpv-get-property",
+        "get-video-audio-tracks"
+      ],
+      "domAnchors": [
+        "#vipAlertBackdrop",
+        "#vipAlertText",
+        "#vipAlertTitle",
+        "#vipAlertIcon",
+        "#vipAlertBtn",
+        "#vipRechargeOptions",
+        "#v10-plan-error",
+        "#v10-carousel-track",
+        "#device-blocked-overlay",
+        "#license-overlay",
+        "#license-status-dot",
+        "#license-status-text",
+        "#license-title",
+        "#license-message"
+      ],
+      "zhLabels": [
+        "激活成功",
+        "提示",
+        "[配置] ✓ PLAYER_CONFIG已加载, tmdb_api_key:",
+        "已配置",
+        "未配置",
+        "[配置] 获取播放器配置失败（超时或网络错误），使用默认值",
+        "[配置] ✓ 套餐价格已加载, 共",
+        "个套餐",
+        "[配置] 获取套餐价格失败",
+        "一次付清 · 无续费",
+        "约 ¥",
+        "/月"
+      ]
+    },
+    {
+      "file": "js/core/09-poster-wall.js",
+      "exports": [
+        "_showToast",
+        "pwLazyLoadObserver",
+        "pwHandlePosterError",
+        "cd2ResetScan",
+        "cd2RescanWithLastKeyword",
+        "pwSearchLocal",
+        "cd2ShowCancelledState",
+        "cbWebdavNoteStatus",
+        "pwWebdavPropfind",
+        "_cd2CurrentXhr",
+        "cd2Resources",
+        "cd2CancelScan",
+        "cd2FindMatch",
+        "pwPlayCD2Resource"
+      ],
+      "ipcCommands": [
+        "webdav-propfind",
+        "cache-read",
+        "cache-write",
+        "cache-delete",
+        "get_cloud_video_info",
+        "get_video_info",
+        "local-list-dir",
+        "mpv-start",
+        "mpv-set-playlist-info",
+        "mpv-overlay-poster-delta-forward",
+        "emby-credentials-set-meta",
+        "emos:set-server-flavor",
+        "emos:clear-server-flavor",
+        "emby-credentials-get"
+      ],
+      "domAnchors": [
+        "#pwLocalResults",
+        "#pwCountLocal",
+        "#pwSpotlightTitle",
+        "#pwSpotlightLocalBadge",
+        "#pwLocalTag",
+        "#pwLocalSearchText",
+        "#pwLocalEmptyDesc",
+        "#pwCloudConfigBtn",
+        "#pwLocalConfigBtn",
+        "#pwLocalTip",
+        "#pwLocalStatusDot",
+        "#pwCd2Dialog",
+        "#clNavList",
+        "#clHeroIcon"
+      ],
+      "zhLabels": [
+        "剧集数据已更新，请重新点选这一集",
+        "该集的播放列表信息不完整，请刷新剧集区后重试",
+        "该服务器的登录状态已失效，请重新登录后再播放",
+        "播放请求缺少服务器信息，请重新进入详情页",
+        "播放器组件未就绪，请重启应用",
+        "STRM 指针未能解析为可播放地址",
+        "当前播放引擎不支持该片源类型",
+        "媒体传输通道建立失败",
+        "（上游返回",
+        "播放器无法打开该片源",
+        ">搜索已取消</div>\\n          <div class=\\",
+        ">点击下方按钮重新扫描云盘</div>\\n          <div class=\\"
+      ]
+    },
+    {
+      "file": "js/cos-welcome-card.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#cosShelf",
+        "#cosWelcomeGreeting",
+        "#cosWelcomeConnected",
+        "#cosWelcomeTime",
+        "#cosAppAdd"
+      ],
+      "zhLabels": [
+        "凌晨好",
+        "早上好",
+        "中午好",
+        "下午好",
+        "晚上好",
+        "夜深了",
+        "已连接",
+        "/ 共",
+        "个媒体源",
+        "共"
+      ]
+    },
+    {
+      "file": "js/device-manager.js",
+      "exports": [
+        "showToast",
+        "PolarisDeviceManager"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "未知",
+        "刚刚",
+        "分钟前",
+        "小时前",
+        "天前",
+        "永久 PRO",
+        "免费",
+        "暂无其它登录设备",
+        ">下线</button>",
+        "\\u3000已登录",
+        "台",
+        "\\u3000共"
+      ]
+    },
+    {
+      "file": "js/early-boot.js",
+      "exports": [
+        "__POLARIS_GPU_RENDERER__",
+        "__POLARIS_GFX_PROBE__",
+        "__polarisFxTier__",
+        "_showToast",
+        "__polarisWindowCorner__"
+      ],
+      "ipcCommands": [
+        "polaris-set-fx-tier"
+      ],
+      "domAnchors": [
+        "#posterWallContainer"
+      ],
+      "zhLabels": [
+        "显卡渲染进程异常退出，完整特效可能闪烁；可在 设置→显示→界面特效 切换兼容模式",
+        "显卡渲染进程异常退出，本次运行已自动切换为兼容特效",
+        "自动",
+        "完整",
+        "兼容",
+        "当前为软件渲染，完整特效可能闪烁或卡顿；可在 设置→显示→界面特效 切换兼容模式",
+        "「图形兼容」已禁用 GPU 加速，界面特效已自动启用兼容模式",
+        "检测到软件渲染，已自动启用兼容模式；安装显卡驱动后可恢复完整特效"
+      ]
+    },
+    {
+      "file": "js/emby-session-lifecycle.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[EMBY-SESSION] Stopped 未确认，已保留待重试:",
+        "[EMBY-SESSION] Progress 未确认:",
+        "[EMBY-SESSION] Playing 未确认:"
+      ]
+    },
+    {
+      "file": "js/feature-modules-2026.js",
+      "exports": [
+        "__LcbPagerApply"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#libOrientationBtn",
+        "#libOrientationText",
+        "#libCardGrid",
+        "#libCategoryBrowser",
+        "#libRatioBtn",
+        "#libToolsRadial",
+        "#libToolsTrigger",
+        "#libFabBacktop"
+      ],
+      "zhLabels": [
+        "竖屏",
+        "横屏",
+        "3列"
+      ]
+    },
+    {
+      "file": "js/inline-block-19.js",
+      "exports": [
+        "__LcbPagerApply"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "上一页",
+        "下一页"
+      ]
+    },
+    {
+      "file": "js/ipc-shim.js",
+      "exports": [
+        "require",
+        "_mpvGetInfoSafe",
+        "_selectedEngineAvailable",
+        "_selectedEngineCanAttemptStart"
+      ],
+      "ipcCommands": [
+        "shell-open-external",
+        "shell-open-path-secure",
+        "shell-show-item-in-folder",
+        "mpv-get-info",
+        "pro-integrity-status",
+        "pro-tamper-status",
+        "pro-monitor-stats"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "[ipc-shim] Electron 环境检测到, shim 进入 no-op 模式",
+        "[ipc-shim] 既非 Tauri 也非 Electron, shim 不激活",
+        "[ipc-shim] Tauri 环境检测到, 启用兼容层",
+        "[ipc-shim] Tauri __TAURI__ API 缺失, shim 无法工作",
+        "[ipc-shim] listener 错误 (",
+        "[ipc-shim] once listener 错误 (",
+        "[ipc-shim] sendSync 未预缓存 (业务方应有 localStorage 兜底):",
+        "[ipc-shim] clipboard.writeImage 暂未完整迁移, 跳过",
+        "[ipc-shim] fs.existsSync 同步不可用, 返回 false:",
+        "[ipc-shim] fs.readFileSync 同步不可用, 返回",
+        "[ipc-shim] child_process.exec 未桥接:",
+        "[ipc-shim] child_process.execSync 在 Tauri 下不可用"
+      ]
+    },
+    {
+      "file": "js/lib-category-browser.js",
+      "exports": [
+        "lcbApplyCategoryOrder",
+        "__lcbErrToastAt",
+        "_kopServerSortField",
+        "libCurrentSortOrder",
+        "_kopApplyClientSort",
+        "cvFetchBoxsets",
+        "cvFetchBoxsetChildren",
+        "cvBuildImageUrl",
+        "lcbClearZhLogoCache",
+        "lcbFetchZhLogo",
+        "_lcbTmdbEnrichCache",
+        "pwGetRematchOverride",
+        "pwDisambiguateMatch",
+        "__LcbPagerApply"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#libCategoryBrowserContent",
+        "#libCategoryBrowser",
+        "#libAtvCategoryScroll",
+        "#lcbSheetSortBtn",
+        "#lcbSheetSortWrapper",
+        "#lcbBoxsetSortBtn",
+        "#lcbBoxsetSortWrapper"
+      ],
+      "zhLabels": [
+        "电影",
+        "剧集",
+        "音乐",
+        "视频",
+        "合集",
+        "书籍",
+        "媒体库",
+        "全部",
+        "[V4动态Genre] ✓",
+        "命中磁盘缓存",
+        "个类型",
+        "从服务器获取"
+      ]
+    },
+    {
+      "file": "js/lib-nav-server.js",
+      "exports": [
+        "LibNavServerLastSeen"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "从未观看",
+        "刚刚",
+        "分钟前",
+        "小时前",
+        "天前",
+        "周前",
+        "个月前",
+        "年前"
+      ]
+    },
+    {
+      "file": "js/lib-search-focus.js",
+      "exports": [
+        "__libSearchFocusSolidMounted",
+        "__cosLoginRebindFocus"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#libDropdownSearchInput"
+      ],
+      "zhLabels": [
+        "[lib-search-focus] Solid 挂载失败,回落 vanilla:"
+      ]
+    },
+    {
+      "file": "js/liquid-glass.js",
+      "exports": [
+        "__pwLiquidGlass"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#pwSearchOverlay"
+      ],
+      "zhLabels": []
+    },
+    {
+      "file": "js/mount-binding.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/mpv-controller-ui.js",
+      "exports": [
+        "_pwSkipDeactivateSave",
+        "pwAddToHistory",
+        "__pwExtractTagsFromEpisodeInfo",
+        "_pwLastSaveTimestamp",
+        "pwRefreshContinueWatching",
+        "_pwMpvLastSaveTs",
+        "_cloudPlaySessionId",
+        "cbFolderSeasonShownNum",
+        "MpvController"
+      ],
+      "ipcCommands": [
+        "mpv-toggle-pause",
+        "mpv-get-property",
+        "mpv-seek",
+        "mpv-play-prev-episode",
+        "mpv-play-next-episode",
+        "mpv-play-episode-index",
+        "mpv-close",
+        "mpv-get-playlist-info"
+      ],
+      "domAnchors": [
+        "#mpvFloatingController",
+        "#mpvCapsuleMini",
+        "#mpvCapsuleExpanded",
+        "#mpvMiniTitle",
+        "#mpvMiniEpisode",
+        "#mpvExpandedTitle",
+        "#mpvExpandedMeta",
+        "#mpvEpisodeList",
+        "#mpvProgressFill",
+        "#mpvProgressTrack",
+        "#mpvTimeNow",
+        "#mpvTimeDuration",
+        "#mpvNextEpisodeToast",
+        "#mpvToastEpisode"
+      ],
+      "zhLabels": [
+        "[MPV控制器] 状态已激活",
+        "(剧集模式)",
+        "(电影模式)",
+        "[MPV控制器] ✓ 关闭时历史已保存，第",
+        "集，进度",
+        "[MPV控制器] ⚠ 进度<=5s,本路径放弃保存,让位给 _handleMpvNormalClose 兜底",
+        "[MPV控制器] 已关闭",
+        "视频",
+        "[B2.13 MPV 节流保存失败]",
+        "深色主题",
+        "雾感白主题",
+        "[MPV控制器] 播放/暂停失败:"
+      ]
+    },
+    {
+      "file": "js/mpv-hotkey-settings.js",
+      "exports": [],
+      "ipcCommands": [
+        "mpv-get-hotkeys",
+        "mpv-set-hotkeys"
+      ],
+      "domAnchors": [
+        "#settingMpvHotkeysRow"
+      ],
+      "zhLabels": [
+        "（当前：",
+        "请按键…",
+        "请按下新的双击全屏键位；Esc 取消本次录入。",
+        "请按下新的键位；Esc 取消本次录入。",
+        "该按键不受支持。可使用字母、数字、方向键、功能键及 Ctrl / Alt / Shift 组合。",
+        "这个键位已经用于其他操作，请选择不同的按键。",
+        "键位与当前设置一致，未做改动。",
+        "双击全屏键已改为",
+        "，点击“保存”后生效。",
+        "键位已修改，点击“保存”后生效。",
+        "已撤销上一步改动。",
+        "修改"
+      ]
+    },
+    {
+      "file": "js/nfo-engine.js",
+      "exports": [],
+      "ipcCommands": [
+        "webdav-read-file"
+      ],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/nfo-render.js",
+      "exports": [
+        "cbNfoLoadForVideo",
+        "cbNfoUtils"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/onboarding-guide.js",
+      "exports": [
+        "cinemaResetOnboarding",
+        "_showToast"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#onboardingStepIndicator",
+        "#onboardingTitle",
+        "#onboardingBackBtn",
+        "#onboardingNextBtn",
+        "#onboardingDoneBtn",
+        "#onboardingOverlay",
+        "#onboardingSkipBtn",
+        "#homeScreen",
+        "#agreementOverlay"
+      ],
+      "zhLabels": [
+        "第",
+        "步 / 共",
+        "步",
+        "欢迎使用 Polaris Player",
+        "影视库配置",
+        "云盘浏览器配置",
+        "新手指引",
+        "引导已重置"
+      ]
+    },
+    {
+      "file": "js/parallel-decode-pause.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[项2] document.hidden,已暂停 PrefetchSystem 的两个 observer",
+        "[项2] document.visible,已恢复 PrefetchSystem 的两个 observer"
+      ]
+    },
+    {
+      "file": "js/polaris-autosync.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/polaris-census-data.js",
+      "exports": [
+        "__POLARIS_CENSUS__"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/polaris-cv-render.js",
+      "exports": [
+        "cvBuildImageUrl",
+        "cvFetchBoxsetChildren",
+        "libPlayMediaByTitle",
+        "pwShowDetail",
+        "_cvCacheV2Migrated",
+        "cvFetchBoxsets",
+        "cvRenderCarousel",
+        "cvRenderMovies",
+        "cvOpen",
+        "cvClose",
+        "cvManualRefresh",
+        "cvLoadFallbackPoster",
+        "cvSetSortOrder",
+        "cvRenderPage"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#polaris-cv-root",
+        "#pps-carousel",
+        "#pps-series",
+        "#pps-series-title",
+        "#pps-series-desc",
+        "#pps-movies",
+        "#pps-empty",
+        "#pps-empty-text",
+        "#pps-loading",
+        "#pps-title",
+        "#pps-btn-play-all",
+        "#pps-btn-sort",
+        "#pps-btn-close",
+        "#pps-btn-search"
+      ],
+      "zhLabels": [
+        ">未找到匹配 \\",
+        "的合集</div>",
+        "合集",
+        ">正在加载影片...</p>",
+        "[合集视图] 加载合集影片失败:",
+        ">该合集暂无影片</div>",
+        "正片",
+        "[合集视图 V7] 一次性缓存迁移:已清空 _cvChildrenCache,下次打开合集将带 ProviderIds ",
+        "[合集视图] 解析服务器失败:",
+        "当前服务器不支持合集功能",
+        "[合集视图] ✓ 命中合集列表缓存(",
+        "项)"
+      ]
+    },
+    {
+      "file": "js/polaris-frontend-smoke-test.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[smoke] (trace-log invoke 失败)",
+        "[smoke] frontend smoke test 启动 (P7.FE.3+4)",
+        "parse 异常:",
+        "[smoke] polaris_self_test 返回 (",
+        "ms) 解析异常:"
+      ]
+    },
+    {
+      "file": "js/polaris-horizontal-scroll.js",
+      "exports": [
+        "PolarisHorizontalScroll"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/polaris-img-proxy.js",
+      "exports": [],
+      "ipcCommands": [
+        "proxy_get_ports"
+      ],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/polaris-module-census.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[census] (trace-log invoke 失败)",
+        "[census] 自检遍历异常 (非致命):",
+        "[census] 模块自检通过:",
+        "个关键模块导出齐全。"
+      ]
+    },
+    {
+      "file": "js/polaris-settings-restore.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[settings-restore] PolarisSettings SDK 未在",
+        "ms 内就绪, 跳过启动恢复",
+        "[settings-restore] 启动恢复完成 (volume="
+      ]
+    },
+    {
+      "file": "js/polaris-shipgate.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[shipgate] 前端自检汇总: ok=",
+        "[shipgate] 前端进入自检模式, 等待 census/smoke 结果..."
+      ]
+    },
+    {
+      "file": "js/polaris-ui-mode.js",
+      "exports": [
+        "__POLARIS_UI_MODE_LOADED__",
+        "__polarisUIMode__"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#settingUIModeVal"
+      ],
+      "zhLabels": [
+        "UI 性能模式 CSS 规则",
+        "- ultra（极致）：不做任何限制，100% 原样视觉",
+        "- balanced（平衡，默认）：默认全局 paused + 精确白名单保留功能动画",
+        "- performance（性能）：全部 animation + transition 关闭",
+        "装饰类 infinite 动画元素\\",
+        "交互效果\\",
+        "看不见的元素不跑动画\\",
+        "减少动效\\",
+        "[UIMode] style 注入失败:",
+        "[UIMode] 已切换到:",
+        "旗舰",
+        "极致"
+      ]
+    },
+    {
+      "file": "js/pro-stage.js",
+      "exports": [
+        "PolarisProStage"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "js/pw-nav-near.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#pwUserbarPill",
+        "#pwUserbarAvatar",
+        "#nvRcDots"
+      ],
+      "zhLabels": []
+    },
+    {
+      "file": "js/pw-userbar-pill.js",
+      "exports": [
+        "_pwCloseAnchoredMenus",
+        "pwUserbarCloseDropdown",
+        "_pwCloseTopPanels"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#pwUserbarPill",
+        "#pwUserbarBell",
+        "#pwUserbarBellDot",
+        "#pwUserbarAvatar",
+        "#pwUserbarDropdown",
+        "#pwUserbarDdAvatar",
+        "#pwUserbarDdName",
+        "#pwUserbarDdTier",
+        "#pwUserbarDdEmailText",
+        "#pwUserbarDdWatch",
+        "#pwUserbarDdExpire",
+        "#pwUserbarDdHonor",
+        "#pwUserbarDdLevel",
+        "#pwUserbarDdProfile"
+      ],
+      "zhLabels": [
+        "永久",
+        "0 分钟",
+        "未登录",
+        "免费",
+        "点击「个人中心」登录",
+        "普通",
+        "用户",
+        ">元老</span><span class=\\",
+        "会员账号",
+        "免费账号",
+        "账号",
+        "见习观察员"
+      ]
+    },
+    {
+      "file": "js/server-brand-svg.js",
+      "exports": [
+        "svgForServerType",
+        "cd2GetAllConfigs",
+        "_bGetIcon",
+        "pwSwitchPage",
+        "pwNavigateTo",
+        "cd2ShowConfigDialog",
+        "_showToast",
+        "libHideCloudCategoryArea",
+        "_pwCloseAnchoredMenus",
+        "libNavServerCloseDropdown",
+        "showMediaLibLogin"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#libNavServerBtn",
+        "#libNavServerDropdown",
+        "#libNavServerAvatar",
+        "#libNavServerName",
+        "#libNavServerDot",
+        "#libNavServerList",
+        "#lnsLogoutConfirmOverlay",
+        "#lnsSrvDetailOverlay",
+        "#cosOnlineIconOverlay",
+        "#libNavUrlToggle",
+        "#lnsLogoutCancelBtn",
+        "#lnsLogoutOkBtn",
+        "#lnsLogoutConfirmDesc"
+      ],
+      "zhLabels": [
+        "CD2 挂载云盘聚合",
+        "AList 兼容目录",
+        "标准 WebDAV 协议",
+        "本地磁盘",
+        "本机文件系统",
+        "切换媒体库服务器（",
+        "台媒体库登录已过期，点开可重新登录）",
+        "切换媒体库服务器",
+        "未连接",
+        "云盘",
+        "服务器",
+        "[libNavServer] 云盘驱动失败,回退:"
+      ]
+    },
+    {
+      "file": "js/strm-resolver.js",
+      "exports": [],
+      "ipcCommands": [
+        "proxy-prepare-video",
+        "nas-sftp-get-play-url",
+        "strm-read-file",
+        "strm-read-sftp",
+        "strm-read-http"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "STRM 解析失败",
+        "STRM 原生解析组件尚未就绪",
+        "STRM HTTP(S) 地址格式无效",
+        "STRM 只允许 HTTP(S) 网络地址",
+        "STRM 网络地址不允许内嵌账号或密码",
+        "STRM 来源请求头数量超过上限",
+        "STRM 指针读取失败",
+        "STRM 原生解析结果不完整",
+        "STRM 安全媒体代理调用失败",
+        "STRM 播放地址为空",
+        "STRM 播放地址无效",
+        "STRM 来源认证信息无效"
+      ]
+    },
+    {
+      "file": "js/tmdb-config.js",
+      "exports": [
+        "TMDB_CONFIG",
+        "__polarisTmdbImgProxyReady",
+        "__polarisNormalizeTmdbImg",
+        "__polarisMigrateTmdbImgFields",
+        "__polarisFetch",
+        "tmdbFetch",
+        "tmdbSmartFetch",
+        "tmdbSmartFetchWithTimeout",
+        "tmdbImageUrl",
+        "getTmdbApiBase",
+        "getTmdbImgBase"
+      ],
+      "ipcCommands": [
+        "proxy_set_tmdb_img_base"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "[TMDB Remote] /api/config 不可用，保留默认配置（HTTP",
+        "[TMDB Remote] 配置为空或格式错误，保留默认",
+        "[TMDB Remote] 所有 endpoint 探测失败，保留默认（直连兜底仍然可用）",
+        "[TMDB Remote] 远程配置生效，使用：",
+        "[TMDB Remote] 远程配置加载异常，保留默认配置：",
+        "[TMDB Remote] 启动器异常：",
+        "[TMDB] 代理通道失败，尝试直连:",
+        "[TMDB] 直连成功",
+        "[TMDB] 直连也失败:",
+        "[TMDB Smart] 代理失败，降级直连:",
+        "[TMDB Smart] 直连成功",
+        "[TMDB Smart] 直连也失败:"
+      ]
+    },
+    {
+      "file": "js/tracking-module.js",
+      "exports": [
+        "getTmdbApiKey",
+        "getConnectedServersWithCache",
+        "svgForServerType",
+        "pwHomeFetchTmdbLogo",
+        "_pwCloseTopPanels",
+        "fetchMovieDetails",
+        "getDetailRequestId",
+        "pwIsFavorite",
+        "PolarisTracking"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#polarisTrackSchedule",
+        "#polarisTrackEmpty",
+        "#v10TrackingEntryBtn",
+        "#polarisTrackShowStage",
+        "#polarisTrackPopover",
+        "#polarisTrackSpShow",
+        "#polarisTrackSpEp",
+        "#polarisTrackSpCount",
+        "#polarisTrackSpList",
+        "#polarisTrackSpSummary",
+        "#polarisTrackPortal",
+        "#polarisTrackEmptyAddBtn",
+        "#pwWatchingSearchInput",
+        "#polarisTrackSpRefreshAll"
+      ],
+      "zhLabels": [
+        "[PolarisTracking] 已加载,跳过",
+        "就绪",
+        "部分",
+        "落后",
+        "未入库",
+        "同步中",
+        "库内",
+        "已追完",
+        "周日",
+        "周一",
+        "周二",
+        "周三"
+      ]
+    },
+    {
+      "file": "js/tray-tooltip.js",
+      "exports": [
+        "__trayTooltipSolidMounted"
+      ],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#trayDialogOverlay",
+        "#trayOptionMinimize",
+        "#trayOptionExit",
+        "#trayRememberCheckbox",
+        "#trayRememberLabel"
+      ],
+      "zhLabels": [
+        "[tray-tooltip] Solid 挂载失败,回落 vanilla:"
+      ]
+    },
+    {
+      "file": "js/voice-danmaku.js",
+      "exports": [
+        "_voiceDanmakuPending",
+        "getAiFortressHeaders",
+        "VoiceDanmaku"
+      ],
+      "ipcCommands": [
+        "ai_chat_non_stream"
+      ],
+      "domAnchors": [
+        "#aiVoiceBtn",
+        "#voicePromptBar",
+        "#homeScreen",
+        "#posterWallContainer",
+        "#aiAssistantWrapper",
+        "#aiInput",
+        "#aiSendBtn",
+        "#voiceDanmakuContainer",
+        "#stage",
+        "#voiceMessageBubble",
+        "#voiceDanmakuStyles"
+      ],
+      "zhLabels": [
+        "[VoiceDanmaku] ✓ AudioContext 已初始化, 采样率:",
+        "[VoiceDanmaku] AudioContext 初始化失败:",
+        "浏览器不支持麦克风访问",
+        "[VoiceDanmaku] ✓ 麦克风权限已获取",
+        "[VoiceDanmaku] 麦克风权限获取失败:",
+        "请允许麦克风访问权限",
+        "未检测到麦克风设备",
+        "麦克风访问失败:",
+        "[VoiceDanmaku] 音频上下文或媒体流未初始化",
+        "[VoiceDanmaku] ✓ 音频采集已开始",
+        "[VoiceDanmaku] 音频采集启动失败:",
+        "[VoiceDanmaku] ✓ 音频采集已停止"
+      ]
+    },
+    {
+      "file": "polaris-vendor/anitomyscript.bundle.min.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-ai-arbiter.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "字符串\\",
+        "或null,\\",
+        "或\\",
+        ":数字或null,\\",
+        ":数字或null}或null}",
+        "中文名或空串\\",
+        "原语言名或空串\\",
+        "英文名或空串\\"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-alias-store.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[PolarisAliasStore] 延迟初始化:"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-anidb-titles.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-anime-map.js",
+      "exports": [],
+      "ipcCommands": [
+        "read_bundled_anime_map"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-anime-map] cb_polaris 命名空间未就绪",
+        "[polaris-anime-map] 从 IDB 缓存加载",
+        "条 anime 映射",
+        "[polaris-anime-map] 主源失败, 尝试 jsDelivr 镜像",
+        "[polaris-anime-map] 网络全失败, 使用本地内置兜底:",
+        "[polaris-anime-map] Fribb 全部来源(主/镜像/本地)均失败",
+        "[polaris-anime-map] Fribb 加载完成,共",
+        "[polaris-anime-map] lookupByMalId 异常:",
+        "[polaris-anime-map] lookupByAniDbId 异常:",
+        "[polaris-anime-map] lookupByImdbId 异常:",
+        "[polaris-anime-map] lookupByAnyId 异常:",
+        "animeMap.fribbUrl 必须是 http(s) URL"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-anitomy.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-anitomy] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加",
+        "anitomyscript WASM 加载已失败,模块永久禁用",
+        "window.anitomyscript 未定义或非函数(bundle 是否已加载?)",
+        "anitomyscript 探测调用返回空",
+        "[polaris-anitomy] routeFilename 异常,fall through 到 pwParse:",
+        "window.anitomyscript 未就绪(anitomyscript.bundle.min.js 是否已加载?)"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-bangumi.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-bangumi] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加",
+        "[polaris-bangumi] searchBangumi 顶层异常 fall through:",
+        "[polaris-bangumi] getBangumiSubject 顶层异常:",
+        "[polaris-bangumi] bridgeBangumiToTMDB 异常:",
+        "bangumi.endpoint 必须是 http(s) URL",
+        "bangumi.userAgent 不可为空(bgm.tv 强制要求 UA 含联系方式)",
+        "bangumi.rateLimitMs 必须 ≥ 1000(bgm.tv 礼貌使用要求)"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-cascade.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-cascade] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加",
+        "[polaris-cascade] cascadeMatch 顶层异常 fall through:",
+        "Sonarr 中文 regex 数量异常:",
+        "Episode pattern 数量异常:"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-cjk-dice.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-cjk-dice] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先",
+        "鬼灭之刃",
+        "cjkDiceSimilarity 自测失败:相同字符串应返回 1"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-corrections.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-corrections] cb_polaris 命名空间未就绪",
+        "[polaris-corrections] getCorrection 异常:",
+        "[polaris-corrections] putCorrection 异常:",
+        "[polaris-corrections] removeCorrection 异常:",
+        "[polaris-corrections] listRecentCorrections 异常:",
+        "[polaris-corrections] crypto.subtle.digest 不可用 — 将退化到简化 hash"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-debug-panel.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-debug-panel] cb_polaris 命名空间未就绪",
+        "基础设施",
+        "cb_polaris 命名空间存在",
+        "cb_polaris 已挂载到 window",
+        "cb_polaris 不存在",
+        "PLAYER_CONFIG.scraping 配置块就位",
+        "配置块存在",
+        "PLAYER_CONFIG.scraping 缺失",
+        "PLAYER_CONFIG.scraping.enabled 主开关",
+        "当前值:",
+        "13 个子 flag 全部就位",
+        "13/13 就位"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-episode-binding.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-episode-binding] cb_polaris 命名空间未就绪"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-episode-debug.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#polaris-episode-debug-styles"
+      ],
+      "zhLabels": [
+        "[polaris-episode-debug] cb_polaris 命名空间未就绪",
+        "(未知)",
+        "🔄 刷新",
+        "📤 下载 .txt",
+        ">(日志已清空)</div>",
+        "① cbVideos 全字段表(共 N 项)— 关键看 episode / season / episodeStill ",
+        "② pwParse 解析诊断(对每个 video.name 实时调用 window.pwParse,看集号能否解析出来)",
+        "③ 实时日志捕获([CloudBrowser] / [Polaris] / [CB-EP] 关键字过滤,最多保留",
+        "条)",
+        "[polaris-episode-debug] rerender 异常:",
+        "📁 路径: <b>",
+        "</b>  •  类型: <b>"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-field-merge.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-field-merge] cb_polaris 命名空间未就绪 — _polaris-init.js ",
+        "[polaris-field-merge] mergeFromSecondary 异常:",
+        "[polaris-field-merge] mergeUserCorrection 异常:",
+        "[polaris-field-merge] mergeAnimeMapRow 异常:",
+        "[polaris-field-merge] mergeQualityTags 异常:",
+        "[polaris-field-merge] mergeAll 异常:",
+        "mergeFromSecondary 不是函数",
+        "mergeUserCorrection 不是函数",
+        "mergeAnimeMapRow 不是函数",
+        "mergeQualityTags 不是函数",
+        "mergeAll 不是函数",
+        "mergeAll 自测失败:基本调用未保留主源"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-hanzi-st.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-hanzi-st] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先",
+        "劍剑",
+        "來来",
+        "國国",
+        "龍龙",
+        "風风",
+        "雲云",
+        "戰战",
+        "愛爱",
+        "夢梦",
+        "號号",
+        "們们"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-idb.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-idb] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加载",
+        "[polaris-idb] 未知数据库:",
+        "[polaris-idb] 当前环境不支持 indexedDB",
+        "[polaris-idb] upgrade 异常:",
+        "[polaris-idb] open 失败:",
+        "[polaris-idb] open 被阻塞(其他标签页持有旧版本):",
+        "[polaris-idb] 数据库",
+        "无 store:",
+        "[polaris-idb] get: key 不能为空",
+        "[polaris-idb] put: value 必须是对象",
+        "[polaris-idb] del: key 不能为空",
+        "[polaris-idb] getAll cursor 失败"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-identity.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-identity] cb_polaris 命名空间未就绪"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-library-core.js",
+      "exports": [],
+      "ipcCommands": [
+        "local-list-dir"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "路径为空",
+        "位于系统/垃圾目录",
+        "体积为零",
+        "易撞后缀且体积过小",
+        "易撞后缀且体积未知",
+        "体积过小",
+        ")) || /第\\s*\\d{1,4}\\s*[集话話回]/.test(String(_0x5b9aef ||",
+        "其他",
+        "[PolarisLibrary] matched 复审:",
+        "目录读取失败",
+        "目录读取失败，等待重试",
+        "[PolarisLibrary][scrapeM-LB] 标记状态写入失败:"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-library-editor-ui.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [
+        "#lcwBrBody",
+        "#lcwBrCount",
+        "#lcwBrStats",
+        "#lcwBrVisible",
+        "#lcwBrSearch",
+        "#lcwBrMode",
+        "#lcwBrStatusFilter",
+        "#lcwBrRules",
+        "#lcwBrRulesToggle",
+        "#lcwBrSelectAll",
+        "#lcwBrRestore",
+        "#lcwBrApply",
+        "#lcwBrCancel",
+        "#lcwBrClose"
+      ],
+      "zhLabels": [
+        "用户确认",
+        "已映射",
+        "文件名识别",
+        "部分映射",
+        "待确认",
+        "查询失败",
+        "TMDB 无此集",
+        "未识别",
+        "用户清除",
+        "已刮削",
+        "需要确认",
+        "已保存类型与 TMDB ID"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-library-editor.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-library-idb.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[PolarisLibraryDB] storage.persist → granted(存储桶已升级为持久, 免疫磁盘",
+        "[PolarisLibraryDB] storage.persist → denied(存储桶仍为 best-effor",
+        "[PolarisLibraryDB] ⚠ 检测到 IndexedDB 疑似被系统驱逐/清除(上次记录",
+        "行, 现为 0 行, 上次时间"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-library-policy.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "路径为空",
+        "不是受支持的视频后缀",
+        "位于用户明确排除目录",
+        "位于系统/开发工具目录",
+        "体积为零",
+        "易撞后缀且体积过小",
+        "易撞后缀且体积未知",
+        "体积过小",
+        "已刮削",
+        "需要确认",
+        "未识别"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-manami.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-match-policy.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-neighbor.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-neighbor] cb_polaris 命名空间未就绪",
+        "阵地",
+        "高码率"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-nfo-adapter.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/polaris-nfo.js",
+      "exports": [],
+      "ipcCommands": [
+        "fs:readNfoIfExists"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-nfo] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加载",
+        "[polaris-nfo] checkNfoSidecar 顶层异常,fall through:",
+        "IDB 预热失败:"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-quality-tags.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-quality-tags] cb_polaris 命名空间未就绪",
+        "双语",
+        "国语",
+        "粤语",
+        "日语",
+        "英语",
+        "简繁中字",
+        "简中",
+        "繁中",
+        "中字",
+        "导演剪辑",
+        "加长版"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-scrape-model.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "推荐 · Polaris 安全规则",
+        "Plex 兼容",
+        "Jellyfin 兼容",
+        "Emby 标准"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-source-binding.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-source-binding] cb_polaris 命名空间未就绪"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-sync-rest.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-sync-rest] cb_polaris 命名空间未就绪 — _polaris-init.js 必须",
+        "[polaris-sync-rest] detectActiveWebdav 异常:",
+        "[polaris-sync-rest] ensureSyncFolder 异常:",
+        "[polaris-sync-rest] remoteRead 状态码:",
+        "[polaris-sync-rest] remoteRead 异常:",
+        "[polaris-sync-rest] remoteWrite 异常:",
+        "[polaris-sync-rest] localGetAllCorrections 异常:",
+        "未检测到活跃的 WebDAV 账号",
+        "webdav 失败,fallback 到本地磁盘",
+        "webdav + 本地磁盘 都失败",
+        "[polaris-sync-rest] pushCorrections 异常:",
+        "远程和本地 fallback 都没数据"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-ui-topN.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-ui-topN] cb_polaris 命名空间未就绪",
+        "[polaris-ui-topN] mirrorCorrectionToIDB 异常:",
+        "[polaris-ui-topN] lookupCorrectionByMeta 异常:",
+        "[polaris-ui-topN] lookupRematchByContentKey 异常:",
+        "[polaris-ui-topN] 警告:polaris-corrections 未就绪,IDB 镜像功能将不可用(回退"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-words.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-words] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加载",
+        ",\n    劍:",
+        ",\n    戰:",
+        ",\n    術:",
+        ",\n    學:",
+        ",\n    園:",
+        ",\n    風:",
+        ",\n    雲:",
+        ",\n    雪:",
+        ",\n    靈:",
+        ",\n    傳:",
+        ",\n    說:"
+      ]
+    },
+    {
+      "file": "polaris-vendor/polaris-xem.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "polaris-vendor/_polaris-init.js",
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "[polaris-init] register: id 必须是非空字符串",
+        "[polaris-init] register: init 必须是函数"
+      ]
+    },
+    {
+      "file": "src/inline/danmaku-overlay-01.js",
+      "inline": true,
+      "exports": [],
+      "ipcCommands": [
+        "danmaku-renderer-ready"
+      ],
+      "domAnchors": [
+        "#danmaku-stage"
+      ],
+      "zhLabels": [
+        "第三层防御",
+        "当前活跃 gen",
+        "僵尸",
+        "全屏/退全屏弹幕整体重刷 +\n//   彻底堆叠",
+        "旧弹幕保留原有动画不受影响",
+        "非全屏状态",
+        "只增不删",
+        "后车的头永远吃掉前车约三成身长",
+        "部分弹幕相互重合",
+        "部分",
+        "未暂停且未被遮挡",
+        "还没有时钟时"
+      ]
+    },
+    {
+      "file": "src/inline/index-01.js",
+      "inline": true,
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "原尺寸重连看门狗",
+        ";\n    } /* 新图/复用节点 → 重置计数 */\n    var n = parseInt(img.datase",
+        "仍是本元素最新一轮排程 + 仍指向这次失败的地址 + 仍处于失败态"
+      ]
+    },
+    {
+      "file": "src/inline/index-02.js",
+      "inline": true,
+      "exports": [
+        "__polarisHandleFileOpen"
+      ],
+      "ipcCommands": [
+        "polaris_frontend_ready"
+      ],
+      "domAnchors": [],
+      "zhLabels": [
+        "收到先存路径, 等处理函数就位再投递"
+      ]
+    },
+    {
+      "file": "src/inline/index-03.js",
+      "inline": true,
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": [
+        "同源自适应",
+        "); /* [sortfit-20260713] 以",
+        "项为字体样本(四项同字号) */\n  }\n  if (document.readyState ==="
+      ]
+    },
+    {
+      "file": "src/inline/mpv-overlay-01.js",
+      "inline": true,
+      "exports": [],
+      "ipcCommands": [],
+      "domAnchors": [],
+      "zhLabels": []
+    },
+    {
+      "file": "src/inline/mpv-overlay-02.js",
+      "inline": true,
+      "exports": [
+        "_syncProOutputLocks",
+        "_audioPassthroughActive",
+        "_refreshAudioOutputPolicy",
+        "_syncAnime4kLock",
+        "_syncColorCalibLock",
+        "_syncSmoothMotionLock",
+        "_resetAudioDegradedNotice",
+        "_refreshAnime4kStatus",
+        "_syncColorCalibLockByOutput",
+        "_kopDmToggleGen",
+        "_seekDragging",
+        "pwJellyfinApiKeyUrl",
+        "_mpvResizeDragging"
+      ],
+      "ipcCommands": [
+        "mpv-check-pro-status",
+        "mpv-overlay-hover",
+        "mpv-toggle-fullscreen",
+        "mpv-toggle-pip",
+        "mpv-screenshot-to-clipboard-and-cache",
+        "mpv-get-hotkeys",
+        "mpv-get-dv-current-type",
+        "mpv-get-property",
+        "mpv-get-audio-output-policy",
+        "mpv-set-audio-output-policy",
+        "mpv-get-anime4k-status",
+        "mpv-set-anime4k-enabled",
+        "mpv-get-smooth-motion",
+        "mpv-set-smooth-motion"
+      ],
+      "domAnchors": [
+        "#bDV",
+        "#dvBadge",
+        "#osdCenterMsg",
+        "#seekFlash",
+        "#seekFlashIcon",
+        "#seekFlashSecs",
+        "#playFlash",
+        "#playFlashIcon",
+        "#dmCountBadge",
+        "#dmMatchInfo",
+        "#ovlSearchStrip",
+        "#ovlSearchStatus",
+        "#mpvResizeFrame",
+        "#audioOutputModes"
+      ],
+      "zhLabels": [
+        ",\n  /* [dmgap-20260713] dmGap=弹幕行距(字号%) */\n  dmStyle:",
+        "=仅滚动(旧版行为) |",
+        ",\n  /* [cinefav 20260710] 收藏联动身份(playlistInfo 顶层 tmdbId/medi",
+        "记录键完全同源) */\n  tmdbId: null,\n  mediaType:",
+        "了解 PRO → 直达充值页",
+        "PRO 专属 ·",
+        "PRO 专属功能",
+        "悬停豁免",
+        "显示态 1 条/秒心跳续命\n   Lua hideTimeout",
+        "空白即藏窗",
+        "覆盖层确认自己一个像素都没画",
+        "body 直接子元素可见性"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,887 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>MPV Overlay</title>
+<script src="./src/inline/mpv-overlay-01.js"></script>
+<link rel="stylesheet" href="./src/inline/mpv-overlay-01.css">
+</head>
+<body>
+
+
+<div class="mpv-resize-frame" id="mpvResizeFrame" aria-hidden="true">
+  <div class="mpv-resize-hot rz-n" data-resize-edge="top"></div>
+  <div class="mpv-resize-hot rz-s" data-resize-edge="bottom"></div>
+  <div class="mpv-resize-hot rz-w" data-resize-edge="left"></div>
+  <div class="mpv-resize-hot rz-e" data-resize-edge="right"></div>
+  <div class="mpv-resize-hot rz-nw" data-resize-edge="top-left"></div>
+  <div class="mpv-resize-hot rz-ne" data-resize-edge="top-right"></div>
+  <div class="mpv-resize-hot rz-sw" data-resize-edge="bottom-left"></div>
+  <div class="mpv-resize-hot rz-se" data-resize-edge="bottom-right"></div>
+</div>
+
+
+<div class="logo-area">
+  <div class="logo-wrap" id="logoWrap">
+    <svg viewBox="0 0 320 80" width="140" height="35">
+      <text x="160" y="52" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif" font-size="42" font-weight="800" fill="white" style="filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))" letter-spacing="-1">Cinema Player</text>
+    </svg>
+  </div>
+</div>
+
+
+<div class="dv-badge" id="dvBadge">
+  
+  <svg viewBox="0 0 105.522 15.972" xmlns="http://www.w3.org/2000/svg" fill="#fff" aria-label="Dolby Vision 杜比视界"><path d="M0 12.012h1.772a6.017 6.017 0 0 0 6.006-6.006A6.016 6.016 0 0 0 1.772 0H0zM17.087 0h-1.772a6.017 6.017 0 0 0-6.007 6.006c0 3.308 2.698 6.006 6.007 6.006h1.772z"></path><text x="20.5" y="11.2" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" letter-spacing="0.3">杜比视界</text></svg>
+</div>
+
+
+<div class="osd-center-msg" id="osdCenterMsg"></div>
+
+<div class="seek-flash" id="seekFlash">
+  <div class="seek-flash-icon" id="seekFlashIcon"></div>
+  <div class="seek-flash-secs" id="seekFlashSecs"></div>
+</div>
+
+<div class="seek-flash" id="playFlash">
+  <div class="seek-flash-icon" id="playFlashIcon"></div>
+</div>
+
+<div id="mpvBufferWave">
+  <span class="mpv-wave-bar"></span>
+  <span class="mpv-wave-bar"></span>
+  <span class="mpv-wave-bar"></span>
+  <span class="mpv-wave-bar"></span>
+</div>
+
+<div class="topbar-wrap">
+  <div class="topbar">
+    <button class="topbar-btn" id="tbOntop" title="置顶">
+      <svg viewBox="0 0 24 24"><path d="M12 17V3"></path><path d="M5 10l7-7 7 7"></path><line x1="5" y1="21" x2="19" y2="21"></line></svg>
+    </button>
+    <button class="topbar-btn" id="tbMin" title="最小化">
+      <svg viewBox="0 0 24 24"><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+    </button>
+    <button class="topbar-btn" id="tbMax" title="最大化">
+      <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5"></rect></svg>
+    </button>
+    <button class="topbar-btn topbar-btn-close" id="tbClose" title="关闭">
+      <svg viewBox="0 0 24 24"><line x1="7" y1="7" x2="17" y2="17"></line><line x1="17" y1="7" x2="7" y2="17"></line></svg>
+    </button>
+  </div>
+</div>
+
+<div class="controls-contrast-scrim" aria-hidden="true"></div>
+
+
+<div id="progressWrap">
+  <span id="progressTimeLeft">0:00</span>
+  <div id="progressTrack">
+    <div id="progressBuffer"></div>
+    <div id="progressFill"></div>
+    <div id="progressChapters"></div>
+    <div id="progressHandle"></div>
+    <div id="progressThumb"><img id="progressThumbImg" alt=""><div id="progressThumbTile"></div></div>
+    <div id="progressTooltip">0:00</div>
+  </div>
+  <span id="progressTimeRight">0:00</span>
+</div>
+
+
+<div class="dock-wrap">
+<div class="dock-scale dock-scale-right">
+  
+  <div class="dock dock-bare">
+    <button class="btn-next-ep" id="bNext" title="下一集" disabled=""><span id="bNextLabel">下一集</span><div class="next-ep-ring"><svg viewBox="0 0 22 22"><circle class="next-ep-ring-track" cx="11" cy="11" r="9"></circle><circle class="next-ep-ring-progress" id="bNextRing" cx="11" cy="11" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"></circle></svg><div class="next-ep-ring-icon"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M5 3.87v16.26a1 1 0 0 0 1.5.87l14-8.13a1 1 0 0 0 0-1.74l-14-8.13A1 1 0 0 0 5 3.87z"></path></svg></div></div></button>
+    <div class="dock-divider"></div>
+    <button class="btn icon-only" id="bDm" title="弹幕" style="position:relative"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg><div class="btn-dm-dot"></div></button>
+    <button class="btn icon-only" id="bSub" title="字幕设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"></rect><path d="M7 15h4"></path><path d="M13 15h4"></path><path d="M9 11h6"></path></svg></button>
+    <button class="btn icon-only" id="bAud" title="音频轨道"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="18" y1="20" x2="18" y2="14"></line></svg></button>
+    
+    <button class="btn icon-only" id="bVer" title="版本" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10"></path><path d="M5 7h14"></path><rect x="3" y="11" width="18" height="10" rx="2.5"></rect></svg></button>
+    <button class="btn icon-only" id="bSkip" title="跳过片头片尾"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg></button>
+    
+    <button class="btn icon-only" id="bSet" title="设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    
+    <button class="btn icon-only" id="bFS" title="全屏"><svg id="bFSEnter" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg><svg id="bFSExit" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M8 3v3a2 2 0 0 1-2 2H3"></path><path d="M21 8h-3a2 2 0 0 1-2-2V3"></path><path d="M3 16h3a2 2 0 0 1 2 2v3"></path><path d="M16 21v-3a2 2 0 0 1 2-2h3"></path></svg></button>
+    <button class="btn btn-pro" id="bPro" title="PRO"><span class="btn-z">Z</span><span class="btn-text">PRO</span></button>
+  </div>
+</div>
+</div>
+
+<div class="dock-center-wrap">
+<div class="dock-scale dock-scale-center">
+  <div class="dock dock-bare">
+    <button class="btn" id="bSeek" title="快进/快退秒数"><span id="bSeekLabel">10 s</span></button>
+    <button class="btn icon-only" id="bPlay" title="播放 / 暂停"><svg id="bPlayIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5.14v13.72c0 .87.95 1.4 1.69.93l10.83-6.86c.69-.44.69-1.42 0-1.86L9.69 4.21c-.74-.47-1.69.06-1.69.93z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path></svg></button>
+    <button class="btn" id="bSpeed" title="倍速"><span id="bSpeedLabel">1 x</span></button>
+  </div>
+</div>
+</div>
+
+<div class="dock-vol-wrap">
+  <div class="dock dock-bare"></div>
+</div>
+
+<div class="dock-ep-wrap">
+<div class="dock-scale dock-scale-left">
+  <div class="dock dock-ep"><button class="btn" id="bEp" title="选集"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg><span class="btn-text" id="epLabel">EP</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.35"><path d="m18 15-6-6-6 6"></path></svg></button></div>
+  <div class="dock dock-bare"><button class="btn icon-only btn-dv pro-locked" id="bDV" title="杜比视界 / HDR 增强" disabled=""><svg viewBox="5 .8 1046.2 391.7" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="m5 102.5v101.7l22.3-.5c14.6-.4 24.4-1.1 28.7-2.1 36.1-8.5 63.8-33.4 75.3-67.7 3.9-11.6 5-21.1 4.4-36.6-.7-20-5.2-34-16.3-51.1-13-19.9-32.9-34.4-57.4-41.9-7.9-2.4-10.2-2.6-32.7-3.1l-24.3-.4zm238.6-99.9c-44.3 9.5-76.2 45.3-80.6 90.5-3 30.8 8.6 61.1 32 83.2 10.4 9.9 21.2 16.5 34.5 21.3 13.3 4.7 25.3 6.4 46.8 6.4h17.7v-203l-21.7.1c-15.2 0-23.9.5-28.7 1.5zm111.6 99.6.3 101.3h42.5c30.9 0 44.3-.4 49-1.3 21.3-4.3 40.7-14.8 55-29.9 11.9-12.4 19.4-25.5 24.7-42.8 2.5-8.4 2.7-10.3 2.7-27 .1-15.8-.2-18.9-2.2-25.9-7.2-25.1-22.1-45.8-42.4-59-9.7-6.3-17-9.7-28.8-13.4l-8.5-2.6-46.3-.4-46.2-.3zm82.5-70.1c16.5 2.2 28.3 8.1 40.4 19.9 22.7 22.3 27.9 55 13.3 83.1-7 13.3-17.6 23.4-31.9 30.4-13.2 6.5-19.7 7.5-49 7.5h-24.5v-70.3c0-38.7.3-70.7.7-71 1.1-1.1 42.5-.8 51 .4zm269.3 70.4v101.5h31v-203h-31zm57 0v101.5h30v-6c0-3.3.2-6 .5-6 .2 0 3.3 1.5 6.7 3.4 20.2 11 43.3 11.3 64.8.9 7.9-3.8 10.8-5.9 18-13.2 7.2-7.1 9.5-10.2 13.4-18.1 10.2-20.7 10.2-41.4.1-62.5-12-25.1-39.4-41.1-67-39.1-11.5.8-22.5 4.2-30.7 9.3-2.1 1.3-4.2 2.3-4.8 2.3-.7 0-1-12.5-1-37v-37h-30zm83.2-9.5c21.9 6.7 34.8 31 28 52.7-6.2 19.8-26.8 32.8-46.6 29.5-9.6-1.5-16.8-5.2-23.5-11.9-13.1-13.2-16.4-31.1-8.7-47.8 2.7-6 10.1-14.5 15.8-18.1 10-6.3 23.4-8 35-4.4zm-243.7-28.6c-25.3 4.9-46 23.2-54.2 48.1-2.3 7-2.6 9.6-2.6 21s.3 14 2.6 21c3.7 11.3 9 19.8 17.7 28.6 8.4 8.5 17 13.8 28.8 17.7 6.7 2.2 9.4 2.6 20.7 2.6s14-.4 20.7-2.6c11.9-3.9 20.4-9.2 28.8-17.7 8.7-8.9 14-17.4 17.7-28.6 2.2-6.7 2.6-9.9 2.7-20 .1-13.7-1.4-20.7-6.9-32-13.4-27.7-45.7-44-76-38.1zm25.2 28.4c11.7 3.7 20.6 11.4 26 22.9 12.1 25.3-3.8 54.8-32.1 59.5-25.8 4.3-50.3-18.3-48.3-44.7 2-27.1 28.7-45.7 54.4-37.7z"></path><path d="m905.9 67.2c1 2.4 13.8 31.2 28.5 64.2l26.6 59.8-7.2 16.2c-3.9 8.8-7.8 17.1-8.6 18.3-3.7 5.8-13.2 8-20.8 4.8l-3.5-1.4-1.8 4.2c-1 2.3-3.7 8.4-6 13.5-2.3 5.2-3.9 9.7-3.6 10.2.3.4 4 2.3 8.3 4.1 7 3.1 8.6 3.4 17.7 3.4 9.3 0 10.5-.2 16.7-3.3 7.6-3.7 14.9-10.4 18-16.6 2.9-5.7 79.9-177.7 80.5-179.9.5-1.6-.6-1.7-16.1-1.5l-16.7.3-18.5 41.5c-10.2 22.8-19.2 43.1-20 45l-1.5 3.5-20.1-45.3-20.1-45.2h-33.6zm-640.9 229c0 .2 8.1 21.1 17.9 46.3l17.9 46 5.9.3 5.9.3 17.8-45.3c9.8-24.9 18-45.9 18.3-46.6.4-.9-1.3-1.2-6.5-1.2-4.7 0-7.1.4-7.4 1.2-.3.7-6.5 17.6-13.8 37.5-7.3 20-13.6 36.3-13.9 36.3s-6.7-16.8-14.2-37.3l-13.6-37.2-7.2-.3c-3.9-.2-7.1-.1-7.1 0zm115.5 1c-.3.7-.4 21.5-.3 46.3l.3 45 6.3.3 6.2.3v-93.1h-6c-3.9 0-6.2.4-6.5 1.2zm77.5-.2c-9.7 1.6-17.8 7.2-21.1 14.5-2.3 5-2.4 14.3-.3 19.3 3.2 7.7 9.1 11.7 24.4 16.7 9.9 3.2 14.6 6.4 16.6 11.2 2.8 6.5-1.1 14.9-8.3 17.9-7.8 3.3-21.2.1-26.1-6.1l-1.9-2.4-4.8 4.3-4.8 4.2 4.3 3.7c12.1 10.3 34.7 11.2 46.2 1.7 5.4-4.4 8.8-12 8.8-19.4-.1-13-7.9-21.3-24.2-25.6-2.4-.7-7.1-2.5-10.4-4.1-4.8-2.2-6.6-3.7-7.9-6.5-3.2-6.7-.5-13.8 6.5-17.4 7.3-3.7 19.3-1.8 24.4 3.9l2 2.2 4.3-4.3c4.1-4 4.2-4.3 2.5-6.1-2.7-3-10.2-6.4-16.7-7.6-6.4-1.2-7-1.2-13.5-.1zm74 45.5v46.5h13v-93h-13zm89-45.5c-14.7 2.5-26.4 11.4-32.8 24.9-3.2 6.5-3.6 8.4-4 17.5-.7 16.1 3.3 27.1 13.5 36.7 14 13.2 36 16.4 54.1 7.7 22.7-10.8 31.6-39.5 19.8-63.4-8.8-17.7-29-27.1-50.6-23.4zm23.2 13.2c10 4.6 16.5 13.6 18.8 26.1 2 10.6-1.8 23.7-8.8 31-10.1 10.5-24.5 13.2-37.7 7.3-7.4-3.3-12-7.9-15.7-15.4-3.1-6.2-3.3-7.4-3.3-16.7 0-8.7.4-10.7 2.6-15.5 6.4-13.7 17.3-20.4 32-19.6 4.3.2 8.5 1.2 12.1 2.8zm69.3-13c-.3.7-.4 21.5-.3 46.3l.3 45 6.3.3 6.2.3v-37.6c0-20.7.3-37.4.8-37.1.4.2 11.5 17.1 24.7 37.5l24 37.1h15.5v-93h-12l-.2 37.2-.3 37.2-24.1-37-24.1-36.9-8.2-.3c-5.9-.2-8.3.1-8.6 1z"></path></svg></button><button class="btn icon-only" id="bChap" title="章节" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg></button><button class="btn icon-only" id="bVol" title="音量"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button></div>
+  
+  
+  <div class="dock-plot-wrap">
+    <button class="btn-plot-pill" id="bPlot" title="剧情简介">
+      <span class="plot-pill-text" id="plotPillText">暂无剧情简介</span>
+      <span class="plot-pill-expand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"></polyline></svg></span>
+    </button>
+  </div>
+</div>
+</div>
+
+<div class="dock-side-wrap">
+<div class="dock-scale dock-scale-side">
+  <div class="dock">
+    <button class="btn icon-only" id="bShot" title="截图"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button>
+    <button class="btn icon-only" id="bPip" title="小窗"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h6V4"></path><path d="m2 4 6 6"></path><path d="M21 10V7a2 2 0 0 0-2-2h-7"></path><path d="M3 14v2a2 2 0 0 0 2 2h3"></path><rect x="12" y="14" width="10" height="7" rx="1"></rect></svg></button>
+  </div>
+</div>
+</div>
+
+<div class="dock-sideleft-wrap">
+<div class="dock-scale dock-scale-sideleft">
+  <div class="dock dock-bare">
+    <button class="btn icon-only sideleft-btn" id="bLock" title="锁定播放栏"><svg id="bLockIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg></button>
+    <button class="btn icon-only sideleft-btn" id="bSimple" title="精简播放栏"><svg id="bSimpleIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 20 5-5 5 5"></path><path d="m7 4 5 5 5-5"></path></svg></button>
+  </div>
+</div>
+</div>
+
+
+
+<div class="popup popup-speed" id="pSpeed">
+  <div class="popup-card">
+    <button class="speed-opt" data-speed="0.5">0.5x</button>
+    <button class="speed-opt" data-speed="0.75">0.75x</button>
+    <button class="speed-opt" data-speed="1">1x</button>
+    <button class="speed-opt" data-speed="1.25">1.25x</button>
+    <button class="speed-opt" data-speed="1.5">1.5x</button>
+    <button class="speed-opt" data-speed="2">2x</button>
+    <button class="speed-opt" data-speed="3">3x</button>
+    <button class="speed-opt" data-speed="4">4x</button>
+    <button class="speed-opt" data-speed="5">5x</button>
+  </div>
+</div>
+
+
+<div class="popup popup-speed" id="pSeek">
+  <div class="popup-card">
+    <button class="seek-opt" data-seek="5">5s</button>
+    <button class="seek-opt" data-seek="10">10s</button>
+    <button class="seek-opt" data-seek="15">15s</button>
+    <button class="seek-opt" data-seek="30">30s</button>
+  </div>
+</div>
+
+<div class="vol-pill-wrap" id="volPillWrap">
+  <div class="vol-pill" id="volPill">
+    <div class="vol-pill-fill" id="volPillFill" style="height:100%"></div>
+    <div class="vol-pill-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+    </div>
+    <div class="vol-pill-pct" id="volPillPct">100</div>
+  </div>
+</div>
+
+
+<div class="popup popup-cine" id="pCine" aria-hidden="true">
+  <section class="cine-hero-panel" id="cineHeroPanel" aria-hidden="true" aria-label="影片信息">
+    <div class="cine-hero-info">
+      <div class="cine-hero-eyebrow" id="cineHeroEyebrow">正在播放</div>
+      <div class="cine-hero-title-wrap" id="cineHeroTitleWrap">
+        <img class="cine-hero-logo" id="cineHeroLogo" alt="">
+        <h2 class="cine-hero-title" id="cineHeroTitle">--</h2>
+      </div>
+      <div class="cine-hero-meta" id="cineHeroMeta"></div>
+      <div class="cine-hero-overview-wrap" id="cineHeroOverviewWrap">
+        <p class="cine-hero-overview" id="cineHeroOverview">暂无剧情简介</p>
+        <button class="cine-hero-overview-expand" id="cineHeroOverviewExpand" type="button" title="展开简介" aria-label="展开简介" aria-controls="cineHeroOverview" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+      </div>
+      <div class="cine-hero-actions">
+        <button class="cine-hero-play-btn" id="cineHeroPlay" type="button" title="播放 / 暂停" aria-label="播放 / 暂停">
+          <svg id="cineHeroPlayIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.6"></rect><rect x="13.5" y="4" width="4.5" height="16" rx="1.6"></rect></svg>
+          <span id="cineHeroPlayText">暂停</span>
+        </button>
+        <button class="cine-hero-icon-btn" id="cineHeroAdd" type="button" title="加入收藏" aria-label="加入收藏" data-fav="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+
+<div class="popup popup-sub" id="pSub">
+  <div class="popup-card sub-panel-container">
+    
+    <button class="sub-search-fab" id="subSearchFab" type="button" title="搜索字幕" aria-label="搜索字幕"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+    
+    <div class="sub-panel sub-panel-main" id="subPanelMain">
+      <div class="popup-title">字幕</div>
+      <div class="sub-menu-section">
+        <div class="sub-menu-item" id="subMenuOff" data-action="off">
+          <span class="sub-menu-check" id="subCheckOff"></span>
+          <span class="sub-menu-text">关闭字幕</span>
+        </div>
+      </div>
+      <div class="sub-menu-sep"></div>
+      <div class="sub-menu-section">
+        <div class="sub-menu-item sub-menu-nav" id="subMenuTracks" data-panel="tracks">
+          <span class="sub-menu-text">字幕列表</span>
+          <span class="sub-menu-arrow">›</span>
+        </div>
+        
+        <div class="sub-menu-item sub-menu-nav" id="subMenuSecondary" data-panel="secondary">
+          <span class="sub-menu-text">副字幕（双语）</span>
+          <span class="sub-menu-arrow">›</span>
+        </div>
+        <div class="sub-menu-item sub-menu-nav" id="subMenuSettings" data-panel="settings">
+          <span class="sub-menu-text">显示设置</span>
+          <span class="sub-menu-arrow">›</span>
+        </div>
+      </div>
+      <div class="sub-menu-sep"></div>
+      <div class="sub-menu-section">
+        <div class="sub-menu-item" id="subMenuImport" data-action="import">
+          <span class="sub-menu-text">导入字幕文件</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="sub-panel sub-panel-tracks" id="subPanelTracks">
+      <div class="sub-panel-back" id="subBackFromTracks">
+        <span class="sub-back-arrow">‹</span>
+        <span class="sub-back-text">字幕</span>
+      </div>
+      <div class="popup-title" style="margin-top:4px;">字幕列表</div>
+      <div class="sub-menu-section" id="subTrackList">
+        
+      </div>
+    </div>
+    
+    <div class="sub-panel sub-panel-secondary" id="subPanelSecondary">
+      <div class="sub-panel-back" id="subBackFromSecondary">
+        <span class="sub-back-arrow">‹</span>
+        <span class="sub-back-text">字幕</span>
+      </div>
+      <div class="popup-title" style="margin-top:4px;">副字幕（双语）</div>
+      <div class="sub-menu-section">
+        <div class="sub-menu-item" id="secMenuOff" data-action="sec-off">
+          <span class="sub-menu-check" id="secCheckOff">✓</span>
+          <span class="sub-menu-text">关闭副字幕</span>
+        </div>
+      </div>
+      <div class="sub-menu-sep"></div>
+      <div class="sub-menu-section" id="secTrackList">
+        
+      </div>
+      <div class="sub-sec-hint">副字幕自动显示在主字幕正下方，字号为主字幕的 75%（业界双语标准），并随主字幕的大小与位置实时联动；间距、比例与同步可在「显示设置」中微调，选好后每次播放自动恢复双语。</div>
+    </div>
+    
+    <div class="sub-panel sub-panel-search" id="subPanelSearch">
+      <div class="sub-panel-back" id="subBackFromSearch">
+        <span class="sub-back-arrow">‹</span>
+        <span class="sub-back-text">字幕</span>
+      </div>
+      <div class="popup-title" style="margin-top:4px;">搜索字幕</div>
+      <div class="sub-search-status" id="subSearchStatus"></div>
+      <div class="sub-menu-section" id="subSearchResults">
+        
+      </div>
+    </div>
+    
+    <div class="sub-panel sub-panel-settings" id="subPanelSettings">
+      <div class="sub-panel-back" id="subBackMain">
+        <span class="sub-back-arrow">‹</span>
+        <span class="sub-back-text">字幕</span>
+      </div>
+      <div class="popup-title" style="margin-top:4px;">显示设置</div>
+      
+      <div class="sub-row sub-autobg-row sub-assorig-row">
+        <div style="display:flex;flex-direction:column;flex:1;min-width:0;">
+          <span class="sub-label">原版样式</span>
+          <span class="sub-autobg-hint">按字幕文件自带的字体、颜色、排版与位置渲染 ASS/SSA 字幕；开启后「大小 / 颜色 / 阴影 / 背景自适应 / 字体」仅对 SRT 等文本字幕生效，「位置」对 ASS 与图形字幕仅在开启双语时生效</span>
+        </div>
+        <label class="toggle-switch" id="subAssOrigToggle" style="margin-left:12px;">
+          <input type="checkbox" id="subAssOrigCheckbox">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="sub-row">
+        <span class="sub-label">位置</span>
+        <div class="sub-slider-wrap">
+          
+          <input type="range" class="apple-slider" id="subPosSlider" min="0" max="150" value="90" step="1">
+          <span class="sub-slider-val" id="subPosVal">90</span>
+        </div>
+      </div>
+      <div class="sub-row sub-assorig-inert">
+        <span class="sub-label">大小</span>
+        <div class="sub-slider-wrap">
+          <input type="range" class="apple-slider" id="subSizeSlider" min="20" max="80" value="42" step="1">
+          <span class="sub-slider-val" id="subSizeVal">42</span>
+        </div>
+      </div>
+      <div class="sub-row sub-assorig-inert">
+        <span class="sub-label">颜色</span>
+        <div class="sub-color-row" id="subColorRow">
+          <div class="sub-color-dot active" data-color="#FFFFFFFF" style="background:#fff;" title="白色"></div>
+          <div class="sub-color-dot" data-color="#FFFFFF00" style="background:#FFFF00;" title="黄色"></div>
+          <div class="sub-color-dot" data-color="#FF00FF00" style="background:#00FF00;" title="绿色"></div>
+          <div class="sub-color-dot" data-color="#FF00FFFF" style="background:#00FFFF;" title="青色"></div>
+          <div class="sub-color-dot" data-color="#FFFF0000" style="background:#FF0000;" title="红色"></div>
+        </div>
+      </div>
+      
+      <div class="sub-row sub-assorig-inert">
+        <span class="sub-label">阴影</span>
+        <div class="sub-slider-wrap">
+          <input type="range" class="apple-slider" id="subShadowSlider" min="0" max="5" value="1.2" step="0.1">
+          <span class="sub-slider-val" id="subShadowVal">1.2</span>
+        </div>
+      </div>
+      
+      <div class="sub-row sub-autobg-row sub-assorig-inert">
+        <div style="display:flex;flex-direction:column;flex:1;min-width:0;">
+          <span class="sub-label">背景自适应</span>
+          <span class="sub-autobg-hint">开启后生成随字幕尺寸变化的半透明背景盒，明暗画面均清晰</span>
+        </div>
+        <label class="toggle-switch" id="subAutoBgToggle" style="margin-left:12px;">
+          <input type="checkbox" id="subAutoBgCheckbox">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="sub-row sub-assorig-inert">
+        <span class="sub-label">字体</span>
+        <button class="sub-font-btn" id="subFontBtn" type="button">
+          <span class="sub-font-name" id="subFontName">默认</span>
+          <span class="sub-font-arrow">›</span>
+        </button>
+        <button class="sub-font-reset" id="subFontReset" type="button" title="恢复默认字体">✕</button>
+      </div>
+      <div class="sub-row">
+        <span class="sub-label">同步</span>
+        <div class="sub-delay-stepper">
+          <button type="button" class="sub-delay-btn" id="subDelayMinus" aria-label="字幕延迟减小">−</button>
+          <input type="text" inputmode="decimal" class="sub-delay-input" id="subDelayInput" value="0.0">
+          <span class="sub-delay-unit">s</span>
+          <button type="button" class="sub-delay-btn" id="subDelayPlus" aria-label="字幕延迟增大">+</button>
+        </div>
+      </div>
+      <div class="sub-hotkey-hint" id="subDelayHotkeyHint"></div>
+      
+      <div class="sub-row">
+        <span class="sub-label">副字幕间距</span>
+        <div class="sub-slider-wrap">
+          <input type="range" class="apple-slider" id="secPosSlider" min="0" max="60" value="10" step="1">
+          <span class="sub-slider-val" id="secPosVal">10</span>
+        </div>
+      </div>
+      <div class="sub-row">
+        <span class="sub-label">副字幕比例</span>
+        <div class="sub-slider-wrap">
+          <input type="range" class="apple-slider" id="secRatioSlider" min="60" max="90" value="75" step="1">
+          <span class="sub-slider-val" id="secRatioVal">75%</span>
+        </div>
+      </div>
+      <div class="sub-row">
+        <span class="sub-label">副字幕同步</span>
+        <div class="sub-delay-stepper">
+          <button type="button" class="sub-delay-btn" id="secDelayMinus" aria-label="副字幕延迟减小">−</button>
+          <input type="text" inputmode="decimal" class="sub-delay-input" id="secDelayInput" value="0.0">
+          <span class="sub-delay-unit">s</span>
+          <button type="button" class="sub-delay-btn" id="secDelayPlus" aria-label="副字幕延迟增大">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-aud" id="pAud">
+  <div class="popup-card">
+    <div class="popup-title">音频</div>
+    <div class="sub-menu-section">
+      <div class="sub-menu-item" id="audMenuOff" data-action="off">
+        <span class="sub-menu-check" id="audCheckOff"></span>
+        <span class="sub-menu-text">静音音频</span>
+      </div>
+    </div>
+    <div class="sub-menu-sep"></div>
+    <div class="sub-menu-section" id="audTrackList">
+      
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-ver" id="pVer">
+  <div class="popup-card">
+    <div class="popup-title">版本</div>
+    <div class="sub-menu-section" id="verList">
+      
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-chap" id="pChap">
+  <div class="popup-card">
+    <div class="popup-title">章节</div>
+    <div class="chap-scroll">
+      <div class="sub-menu-section" id="chapMenuList">
+        
+      </div>
+      <div class="sub-menu-sep" id="chapTitleSep" style="display:none"></div>
+      <div class="sub-menu-section" id="chapTitleSection" style="display:none">
+        <div class="popup-title" style="font-size:12px;opacity:.6;margin:2px 0 4px;">原盘标题</div>
+        <div id="chapTitleList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-skip" id="pSkip">
+  <div class="popup-card">
+    <div class="dm-header">
+      <span class="dm-title">跳过设置</span>
+      <span class="skip-media-key" id="skipMediaKeyDisplay" style="font-size:11px;color:rgba(255,255,255,.45);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px"></span>
+    </div>
+    <div class="skip-mode-row">
+      <span class="skip-mode-label">跳过方式</span>
+      <div class="skip-mode-toggle">
+        <button class="skip-mode-opt active" id="skipModeAuto" type="button">自动跳过</button>
+        <button class="skip-mode-opt" id="skipModePrompt" type="button">提示跳过</button>
+      </div>
+    </div>
+    <div class="skip-row">
+      <span class="skip-label">跳过片头</span>
+      <div class="skip-time-actions">
+        <button class="skip-mark-btn" id="skipMarkIntroCurrent" type="button">标记当前为片头</button>
+      <div class="skip-time-group">
+        <input type="text" class="skip-segment" id="ovSkipIntroHour" value="00" maxlength="2" inputmode="numeric" data-role="hour">
+        <span class="skip-sep">:</span>
+        <input type="text" class="skip-segment" id="ovSkipIntroMin" value="00" maxlength="2" inputmode="numeric" data-role="min">
+        <span class="skip-sep">:</span>
+        <input type="text" class="skip-segment" id="ovSkipIntroSec" value="00" maxlength="2" inputmode="numeric" data-role="sec">
+      </div>
+      </div>
+    </div>
+    <div class="skip-row">
+      <span class="skip-label">跳过片尾</span>
+      <div class="skip-time-actions">
+        <button class="skip-mark-btn" id="skipMarkOutroCurrent" type="button">标记当前为片尾</button>
+      <div class="skip-time-group">
+        <input type="text" class="skip-segment" id="ovSkipOutroHour" value="00" maxlength="2" inputmode="numeric" data-role="hour">
+        <span class="skip-sep">:</span>
+        <input type="text" class="skip-segment" id="ovSkipOutroMin" value="00" maxlength="2" inputmode="numeric" data-role="min">
+        <span class="skip-sep">:</span>
+        <input type="text" class="skip-segment" id="ovSkipOutroSec" value="00" maxlength="2" inputmode="numeric" data-role="sec">
+      </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-ep" id="pEp">
+  <div class="popup-card">
+    <div class="ep-header">
+      <div class="ep-header-left">
+        <img class="ep-logo" id="epLogo" src="" style="display:none">
+        <span class="ep-title-text" id="epTitleText"></span>
+        <div class="ep-season-tabs" id="epSeasonTabs" style="display:none"></div>
+        <div class="ep-range-tabs" id="epRangeTabs" style="display:none"></div>
+      </div>
+      <div class="ep-header-right">
+        <div class="ep-search-box">
+          <svg class="ep-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" class="ep-search-input" id="epSearchInput" placeholder="搜索集数...">
+        </div>
+        <div class="ep-nav">
+          <button class="ep-nav-btn" id="epPrev"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 3L5 7l4 4"></path></svg></button>
+          <button class="ep-nav-btn" id="epNext"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 3l4 4-4 4"></path></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="ep-strip" id="epStrip"></div>
+  </div>
+</div>
+
+
+<div class="popup popup-pro" id="pPro">
+  <div class="popup-card pro-panel-container">
+   <div class="pro-panel pro-panel-main">
+    <div class="popup-title">PRO 效果</div>
+    <div class="popup-sub">原生级音视效控制</div>
+    <div class="sec-label"><span class="z-mark">Z</span> 视效</div>
+    <div class="pro-video-row">
+      <div class="pro-vcard" data-vp="off"><div class="pro-vcard-top"><div class="pro-vcard-grad g-off"></div><div class="pro-vcard-shimmer"></div></div><div class="pro-vcard-body"><div class="pro-vcard-name">OFF</div><div class="pro-vcard-desc">原始画质</div></div><div class="pro-vcard-check"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6l3 3 5-6"></path></svg></div></div>
+      <div class="pro-vcard" data-vp="enhance"><div class="pro-vcard-top"><div class="pro-vcard-grad g-enh"></div><div class="pro-vcard-shimmer"></div></div><div class="pro-vcard-body"><div class="pro-vcard-name">PRO Z <span class="pro-badge">PRO</span></div><div class="pro-vcard-desc">色彩增强 · 清晰度</div></div><div class="pro-vcard-check"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6l3 3 5-6"></path></svg></div></div>
+      <div class="pro-vcard" data-vp="hdr"><div class="pro-vcard-top"><div class="pro-vcard-grad g-hdr"></div><div class="pro-vcard-shimmer"></div></div><div class="pro-vcard-body"><div class="pro-vcard-name">HDR+ <span class="pro-badge">PRO</span></div><div class="pro-vcard-desc">宽色域 · 高动态</div></div><div class="pro-vcard-check"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6l3 3 5-6"></path></svg></div></div>
+    </div>
+    <div class="sec-label"><span class="z-mark">Z</span> 音效</div>
+    <div class="pro-audio-row">
+      <button class="pro-achip" data-ap="off"><span class="pro-achip-name">OFF</span><span class="pro-achip-desc">原始音质</span></button>
+      <button class="pro-achip" data-ap="pro"><span class="pro-achip-name">PRO Z<span class="chip-badge">PRO</span></span><span class="pro-achip-desc">影院音效 · 重低音</span></button>
+      <button class="pro-achip" data-ap="fxmovies"><span class="pro-achip-name">MAX<span class="chip-badge">PRO</span></span><span class="pro-achip-desc">音色增强 · 清晰度</span></button>
+      
+      <button class="pro-achip" data-ap="voice"><span class="pro-achip-name">VOICE<span class="chip-badge">PRO</span></span><span class="pro-achip-desc">人声增强 · 对白清晰</span></button>
+    </div>
+    
+    <div class="audio-exclusive-row output-settings-btn" id="outputSettingsBtn" role="button" tabindex="0" title="高级输出设置">
+      <div class="audio-exclusive-label">
+        <div class="audio-exclusive-name">高级输出<span class="chip-badge">PRO</span></div>
+        <div class="audio-exclusive-desc">Anime4K · 音频输出 · 自动 ICC · 3D LUT</div>
+      </div>
+      <div class="output-btn-chevron" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"></path></svg>
+      </div>
+    </div>
+    
+    
+   </div>
+   
+   <div class="pro-panel pro-panel-output" id="proPanelOutput">
+    <div class="sub-panel-back" id="proBackMain"><span class="sub-back-arrow">‹</span><span class="sub-back-text">PRO 效果</span></div>
+    <div class="popup-title">高级输出</div>
+    <div class="popup-sub">Anime4K / 校色 / 补帧即时生效 · 音频模式下次播放生效</div>
+    <div class="audio-output-section" id="audioOutputSection">
+      <div class="audio-exclusive-name">音频输出模式</div>
+      <div class="audio-exclusive-desc">创建播放器前一次性确定；播放中不切换设备、直通或 PCM</div>
+      <div class="audio-output-modes" id="audioOutputModes">
+        <button class="audio-mode-btn" type="button" data-audio-mode="shared_pcm">共享 PCM</button>
+        <button class="audio-mode-btn" type="button" data-audio-mode="exclusive_pcm">独占 PCM<span class="audio-mode-pro">PRO</span></button>
+        <button class="audio-mode-btn" type="button" data-audio-mode="passthrough">源码直通<span class="audio-mode-pro">PRO</span></button>
+      </div>
+      <div class="audio-passthrough-fields" id="audioPassthroughFields" hidden="">
+        <label class="audio-field-label" for="audioPassthroughDevice">直通输出设备（仅明确的 WASAPI 设备）</label>
+        <div class="audio-device-combobox" id="audioPassthroughDeviceCombobox">
+          <button class="audio-device-trigger" id="audioPassthroughDevice" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="直通输出设备" aria-describedby="audioPassthroughDeviceValue">
+            <span class="audio-device-value" id="audioPassthroughDeviceValue">请选择明确的输出设备</span>
+            <svg class="audio-device-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div class="audio-device-listbox" id="audioPassthroughDeviceList" role="listbox" aria-label="直通输出设备" hidden=""></div>
+        </div>
+        <div class="audio-codec-grid" id="audioPassthroughCodecs">
+          <label class="audio-codec-option"><input type="checkbox" data-audio-codec="ac3">AC-3</label>
+          <label class="audio-codec-option"><input type="checkbox" data-audio-codec="eac3">E-AC-3</label>
+          <label class="audio-codec-option"><input type="checkbox" data-audio-codec="dts">DTS</label>
+          <label class="audio-codec-option"><input type="checkbox" data-audio-codec="dts-hd">DTS-HD</label>
+          <label class="audio-codec-option"><input type="checkbox" data-audio-codec="truehd">TrueHD</label>
+        </div>
+        <label class="audio-output-confirm">
+          <input type="checkbox" id="audioPassthroughConfirmed">
+          <span>我确认所选设备原生支持勾选的编码；源码直通会话固定为 1x。</span>
+        </label>
+        <div class="audio-output-warning">不确定时请选择共享 PCM。系统不会在播放失败后自动重试或切换输出模式。</div>
+      </div>
+      <button class="audio-output-save" id="audioOutputSave" type="button">保存（下次播放生效）</button>
+    </div>
+    <div class="audio-exclusive-row anime4k-row" id="anime4kRow">
+      <div class="audio-exclusive-label">
+        <div class="audio-exclusive-name">Anime4K 动漫画质增强<span class="chip-badge">PRO</span><span class="anime4k-status" id="anime4kStateBadge" data-state="off">关闭</span></div>
+        <div class="audio-exclusive-desc" id="anime4kDesc">官方 v4.0.1 Mode B · 按实际倍率自适应 0 / 1 / 2 级并验证运行通道</div>
+      </div>
+      <label class="toggle-switch pro-locked" id="anime4kToggle" aria-label="启用 Anime4K 动漫画质增强">
+        <input type="checkbox" id="anime4kCheckbox" aria-describedby="anime4kDesc" disabled="">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="audio-exclusive-row">
+      <div class="audio-exclusive-label">
+        <div class="audio-exclusive-name">自动 ICC 校色<span class="chip-badge">PRO</span></div>
+        <div class="audio-exclusive-desc">按窗口所在显示器自动加载 Windows ICC 配置校正输出（跨屏自适应，即时生效）</div>
+      </div>
+      <label class="toggle-switch pro-locked" id="iccAutoToggle">
+        <input type="checkbox" id="iccAutoCheckbox" disabled="">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="audio-exclusive-row">
+      <div class="audio-exclusive-label">
+        <div class="audio-exclusive-name">3D LUT 校准<span class="chip-badge">PRO</span></div>
+        <div class="audio-exclusive-desc">加载校色仪生成的 .cube（放入 %APPDATA%\AusHD Player\luts，取首个文件）</div>
+      </div>
+      <label class="toggle-switch pro-locked" id="customLutToggle">
+        <input type="checkbox" id="customLutCheckbox" disabled="">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    
+    <div class="audio-exclusive-row" id="smoothMotionRow">
+      <div class="audio-exclusive-label">
+        <div class="audio-exclusive-name">运动平滑补帧<span class="chip-badge">PRO</span></div>
+        <div class="audio-exclusive-desc" id="smoothMotionDesc">刷新率重采样 + 帧间平滑，消除低帧率片源运动抖动；即时生效，倍速 &gt;2x 自动暂停，有额外 GPU 开销</div>
+      </div>
+      <label class="toggle-switch pro-locked" id="smoothMotionToggle" aria-label="启用运动平滑补帧">
+        <input type="checkbox" id="smoothMotionCheckbox" aria-describedby="smoothMotionDesc" disabled="">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+   </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+<div class="popup popup-set" id="pSet">
+  <div class="popup-card">
+    <div class="popup-title">设置</div>
+    <div class="ref-group">
+      <button class="ref-row ref-row-nav" id="setDecodeRow" type="button" aria-expanded="false" aria-controls="setDecodeSub">
+        <span class="ref-row-text">解码模式</span>
+        <span class="ref-row-val" id="setDecodeCur">自动</span>
+        <span class="ref-row-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+      </button>
+      <div class="ref-sub" id="setDecodeSub">
+        <div class="ref-sub-inner">
+          <div class="ref-list" id="setDecodeModeRow">
+            <button class="ref-row decode-chip" type="button" data-dm="auto"><span class="ref-row-text">自动</span><span class="ref-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span></button>
+            <button class="ref-row decode-chip" type="button" data-dm="hw"><span class="ref-row-text">硬解</span><span class="ref-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span></button>
+            <button class="ref-row decode-chip" type="button" data-dm="sw"><span class="ref-row-text">软解</span><span class="ref-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span></button>
+          </div>
+          <div class="ref-note">自动：硬解优先，持续丢帧时本片自动切软解；画面花屏 / 异常时选软解</div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="ref-group">
+      <button class="ref-row ref-row-nav" id="setFitRow" type="button" aria-expanded="false" aria-controls="setFitSub">
+        <span class="ref-row-text">画面</span>
+        <span class="ref-row-val" id="setFitCur">包含</span>
+        <span class="ref-row-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+      </button>
+      <div class="ref-sub" id="setFitSub">
+        <div class="ref-sub-inner">
+          <div class="fit-group">
+            <button class="fit-row active" data-fit="contain">
+              <div class="fit-icon"><div class="fit-icon-inner"></div></div>
+              <div class="fit-text"><div class="fit-name">包含</div><div class="fit-desc">保持比例，完整显示</div></div>
+              <div class="fit-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+            </button>
+            <button class="fit-row" data-fit="stretch">
+              <div class="fit-icon"><div class="fit-icon-inner"></div></div>
+              <div class="fit-text"><div class="fit-name">拉伸</div><div class="fit-desc">铺满窗口，可能变形</div></div>
+              <div class="fit-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+            </button>
+            <button class="fit-row" data-fit="cover">
+              <div class="fit-icon"><div class="fit-icon-inner"></div></div>
+              <div class="fit-text"><div class="fit-name">覆盖</div><div class="fit-desc">铺满裁切，无黑边</div></div>
+              <div class="fit-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="ref-group">
+      <button class="ref-row ref-row-nav" id="setInfoRow" type="button" aria-pressed="false">
+        <span class="ref-row-text">媒体信息</span>
+        <span class="ref-row-val" id="setInfoCur">隐藏</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-dm" id="pDm">
+  <div class="popup-card">
+    
+    <button class="dm-refresh-fab" id="dmRefresh" type="button" title="刷新弹幕" style="display:none;">
+      <span class="dm-refresh-wave">
+        <span class="dm-refresh-bar"></span>
+        <span class="dm-refresh-bar"></span>
+        <span class="dm-refresh-bar"></span>
+        <span class="dm-refresh-bar"></span>
+      </span>
+    </button>
+    
+    <button class="sub-search-fab" id="dmSearchBtn" type="button" title="搜索弹幕" aria-label="搜索弹幕"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+    
+    <div class="dm-settings-view" id="dmSettingsView">
+      <div class="dm-panel-container" id="dmPanelContainer">
+        
+        <div class="dm-panel dm-panel-main" id="dmPanelMain">
+          
+          <div class="popup-title">弹幕<span class="dm-count-badge" id="dmCountBadge"></span></div>
+          <div class="dm-match-info" id="dmMatchInfo"></div>
+          <div class="sub-menu-section">
+            <div class="sub-menu-item">
+              <span class="sub-menu-text">开启弹幕</span>
+              <div class="dm-loader" id="dmLoader">
+                <svg class="dm-loader-icon" viewBox="0 0 24 24" width="22" height="22" overflow="visible">
+                  <rect class="wave-bar ld1" x="4" y="8" width="3" height="8" rx="1.5"></rect>
+                  <rect class="wave-bar ld2" x="9" y="5" width="3" height="14" rx="1.5"></rect>
+                  <rect class="wave-bar ld3" x="14" y="7" width="3" height="10" rx="1.5"></rect>
+                  <rect class="wave-bar ld4" x="19" y="9" width="3" height="6" rx="1.5"></rect>
+                </svg>
+              </div>
+              <button class="toggle" id="dmToggle" type="button"><div class="toggle-knob"></div></button>
+            </div>
+          </div>
+          <div class="sub-menu-sep"></div>
+          <div class="sub-menu-section">
+            <div class="sub-menu-item sub-menu-nav" id="dmMenuSettings">
+              <span class="sub-menu-text">显示设置</span>
+              <span class="sub-menu-arrow">›</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="dm-panel dm-panel-settings">
+          <div class="sub-panel-back" id="dmBackMain">
+            <span class="sub-back-arrow">‹</span>
+            <span class="sub-back-text">弹幕</span>
+          </div>
+          <div class="popup-title" style="margin-top:4px;">显示设置</div>
+          <div class="sub-row">
+            <span class="sub-label">字号大小</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sSize" min="20" max="60" value="40">
+              <span class="sub-slider-val" id="vSize">40</span>
+            </div>
+          </div>
+          
+          <div class="sub-row">
+            <span class="sub-label">行距</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sGap" min="0" max="50" value="25" step="5">
+              <span class="sub-slider-val" id="vGap">25%</span>
+            </div>
+          </div>
+          <div class="sub-row">
+            <span class="sub-label">不透明度</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sOpa" min="10" max="100" value="80" step="5">
+              <span class="sub-slider-val" id="vOpa">80%</span>
+            </div>
+          </div>
+          <div class="sub-row">
+            <span class="sub-label">速度</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sSpeed" min="4" max="20" value="12" step="2">
+              <span class="sub-slider-val" id="vSpeed">12s</span>
+            </div>
+          </div>
+          <div class="sub-row">
+            <span class="sub-label">显示区域</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sArea" min="5" max="100" value="75" step="5">
+              <span class="sub-slider-val" id="vArea">75%</span>
+            </div>
+          </div>
+          <div class="sub-row">
+            <span class="sub-label">同步偏移</span>
+            <div class="sub-slider-wrap">
+              <input type="range" class="apple-slider" id="sDelay" min="-30" max="30" value="0" step="0.5">
+              <span class="sub-slider-val" id="vDelay">0s</span>
+            </div>
+          </div>
+          <div class="sub-hotkey-hint" id="dmDelayHotkeyHint"></div>
+          
+          <div class="sub-row">
+            <span class="sub-label">显示范围</span>
+            <button class="sub-font-btn" id="dmStyleBtn" type="button" style="flex:1;">
+              <span class="sub-font-name" id="dmStyleName">滚动弹幕</span>
+              <span class="sub-font-arrow">›</span>
+            </button>
+          </div>
+          <div class="sub-row">
+            <span class="sub-label">弹幕字体</span>
+            <button class="sub-font-btn" id="dmFontBtn" type="button" style="flex:1;">
+              <span class="sub-font-name" id="dmFontName">默认</span>
+              <span class="sub-font-arrow">›</span>
+            </button>
+            <button class="sub-font-reset" id="dmFontReset" type="button" title="恢复默认字体">✕</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="dm-search-view" id="dmSearchView">
+      <div class="dm-search-bar">
+        <button class="dm-search-back" id="dmSearchBack" type="button" title="返回">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="dm-search-input-wrap">
+          <input type="text" class="dm-search-input" id="dmSearchInput" placeholder="搜索番剧名..." spellcheck="false" autocomplete="off">
+          <button class="dm-search-confirm" id="dmSearchConfirm" type="button" title="搜索">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div class="dm-search-results" id="dmSearchResults">
+        <div class="dm-search-empty">输入番剧名开始搜索</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="popup popup-search" id="pSearch">
+  <div class="popup-card">
+    <div class="ovl-search-head">
+      <div class="ovl-search-head-left">
+        <button class="ovl-search-back" id="ovlSearchBack" type="button" title="返回"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+        <div class="ovl-search-title" id="ovlSearchTitle">搜索</div>
+        <div class="ovl-search-inputwrap">
+          <input type="text" class="ovl-search-input" id="ovlSearchInput" placeholder="输入名称搜索…" spellcheck="false" autocomplete="off">
+          
+          <button class="ovl-search-go" id="ovlSearchGo" type="button" title="搜索" aria-label="搜索"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+        </div>
+      </div>
+      <div class="ovl-api-chips" id="ovlApiChips"></div>
+      <div class="ovl-search-head-right">
+        <div class="ovl-search-status" id="ovlSearchStatus"></div>
+        <button class="ovl-search-close" id="ovlSearchClose" type="button" title="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg></button>
+      </div>
+    </div>
+    <div class="ovl-search-strip" id="ovlSearchStrip"><div class="ovl-search-empty">输入名称开始搜索</div></div>
+  </div>
+</div>
+
+
+<div class="popup popup-info" id="pInfo">
+  <div class="popup-card">
+    <div class="popup-title">媒体信息</div>
+    <div class="info-grid">
+      <div class="info-item"><span class="info-label">分辨率</span><span class="info-value" id="infoRes">3840 × 2160</span></div>
+      <div class="info-item"><span class="info-label">编码</span><span class="info-value" id="infoVCodec">HEVC</span></div>
+      <div class="info-item"><span class="info-label">音频</span><span class="info-value" id="infoACodec">AAC 5.1ch</span></div>
+      <div class="info-item"><span class="info-label">HDR</span><span class="info-value" id="infoHdr">HDR10</span></div>
+      <div class="info-item"><span class="info-label">码率</span><span class="info-value" id="infoBitrate">48.2 Mbps</span></div>
+      <div class="info-item"><span class="info-label">帧率</span><span class="info-value" id="infoFps">23.976 fps</span></div>
+      <div class="info-item"><span class="info-label" id="infoSpeedLabel">MPV输入</span><span class="info-value" id="infoSpeed">--</span></div>
+      <div class="info-item"><span class="info-label">字幕延迟</span><span class="info-value" id="infoSubDelay">0.0s</span></div>
+    </div>
+  </div>
+</div>
+
+
+<div class="overlay-toast" id="overlayToast"></div>
+
+
+
+<script src="./js/ipc-shim.js"></script>
+<script src="./src/inline/mpv-overlay-02.js"></script>
+<div class="skip-prompt-btn" id="skipPromptBtn"></div>
+
+
+</body></html>

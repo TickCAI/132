@@ -1,0 +1,102 @@
+/* === 模块索引 · 自动推断（静态扫描还原后代码生成，非原始源码注释） ===
+ * 源文件: polaris-vendor/polaris-source-binding.js
+ * 中文文案: [polaris-source-binding] cb_polaris 命名空间未就绪
+ * 说明: 变量名仍为 _0x... 形式，系 obfuscator.io 遗留；以上线索用于快速定位模块职责。
+ * ==================================================================== */
+(function (_0x59a64c) {
+  'use strict';
+
+  if (typeof _0x59a64c === "undefined") {
+    return;
+  }
+  var _0x27924d = _0x59a64c.cb_polaris;
+  if (!_0x27924d || typeof _0x27924d.register !== "function") {
+    console.warn("[polaris-source-binding] cb_polaris 命名空间未就绪");
+    return;
+  }
+  if (_0x27924d.sourceBinding && _0x27924d.sourceBinding._loaded === true) {
+    return;
+  }
+  var _0x2b09ed = null;
+  var _0x48c63a = [];
+  function _0x32dd1c(_0x19bf0c) {
+    if (typeof _0x19bf0c !== "string") {
+      return "0";
+    }
+    var _0x1c39b9 = 0;
+    for (var _0x454b5e = 0; _0x454b5e < _0x19bf0c.length; _0x454b5e++) {
+      _0x1c39b9 = (_0x1c39b9 << 5) - _0x1c39b9 + _0x19bf0c.charCodeAt(_0x454b5e);
+      _0x1c39b9 |= 0;
+    }
+    return Math.abs(_0x1c39b9).toString(16).slice(0, 12);
+  }
+  function _0x315cb6(_0xdd6c92, _0x16b00a) {
+    if (!_0xdd6c92 || typeof _0xdd6c92 !== "object") {
+      return null;
+    }
+    var _0xa247c0 = _0xdd6c92.serverUrl || _0xdd6c92._serverUrl || "";
+    var _0x2faae5 = _0xdd6c92.embyItemId || _0xdd6c92.Id || _0xdd6c92.id || "";
+    var _0x4781bb = _0x32dd1c(_0xa247c0 + ":" + _0x2faae5);
+    return {
+      sourceId: _0x4781bb,
+      canonicalKey: _0x16b00a || null,
+      serverUrl: _0xa247c0,
+      serverName: _0xdd6c92.serverName || _0xdd6c92._serverName || "",
+      serverType: _0xdd6c92.serverType || _0xdd6c92._serverType || "emby",
+      accessToken: _0xdd6c92.accessToken || _0xdd6c92._accessToken || "",
+      itemId: _0x2faae5,
+      embyId: _0xdd6c92.embyItemId || _0xdd6c92.Id || "",
+      seriesId: _0xdd6c92.seriesId || _0xdd6c92.SeriesId || null,
+      seasonId: _0xdd6c92.seasonId || _0xdd6c92.SeasonId || null,
+      providerIds: _0xdd6c92.ProviderIds || {},
+      path: _0xdd6c92.Path || _0xdd6c92.path || "",
+      quality: _0xdd6c92.quality || null,
+      bitrate: _0xdd6c92.Bitrate || _0xdd6c92.bitrate || 0,
+      container: _0xdd6c92.Container || _0xdd6c92.container || "",
+      resolution: _0xdd6c92.resolution || "",
+      matchReason: _0xdd6c92._matchReason || ""
+    };
+  }
+  function _0x202d41() {
+    return _0x2b09ed || null;
+  }
+  function _0x368e25(_0x3c0c7d) {
+    if (!_0x3c0c7d) {
+      return false;
+    }
+    for (var _0x5a82d0 = 0; _0x5a82d0 < _0x48c63a.length; _0x5a82d0++) {
+      if (_0x48c63a[_0x5a82d0].sourceId === _0x3c0c7d) {
+        _0x2b09ed = _0x48c63a[_0x5a82d0];
+        return true;
+      }
+    }
+    return false;
+  }
+  function _0xf76acd(_0x2c23a3) {
+    if (!_0x2c23a3) {
+      return _0x48c63a.slice();
+    }
+    return _0x48c63a.filter(function (_0x19319d) {
+      return _0x19319d.canonicalKey === _0x2c23a3;
+    });
+  }
+  function _0x434263(_0x333902) {
+    _0x48c63a = Array.isArray(_0x333902) ? _0x333902 : [];
+  }
+  _0x27924d.sourceBinding = _0x27924d.sourceBinding || {};
+  _0x27924d.sourceBinding.fromMergedItem = _0x315cb6;
+  _0x27924d.sourceBinding.getActive = _0x202d41;
+  _0x27924d.sourceBinding.setActive = _0x368e25;
+  _0x27924d.sourceBinding.getAllForCanonical = _0xf76acd;
+  _0x27924d.sourceBinding._setAll = _0x434263;
+  _0x27924d.sourceBinding._loaded = true;
+  _0x27924d.register("polaris-source-binding", async function () {
+    var _0x13eea7 = _0x315cb6({
+      serverUrl: "http://test",
+      Id: "123"
+    }, "tv:100");
+    if (!_0x13eea7 || !_0x13eea7.sourceId) {
+      throw new Error("fromMergedItem self-test failed");
+    }
+  });
+})(typeof window !== "undefined" ? window : this);

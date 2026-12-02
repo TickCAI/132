@@ -1,0 +1,7 @@
+html,
+body {
+  background: transparent !important;
+}
+html.win-corner-css24 {
+  clip-path: inset(0 round 24px);
+}

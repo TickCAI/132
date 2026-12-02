@@ -1,0 +1,131 @@
+/* === 模块索引 · 自动推断（静态扫描还原后代码生成，非原始源码注释） ===
+ * 源文件: polaris-vendor/polaris-identity.js
+ * 中文文案: [polaris-identity] cb_polaris 命名空间未就绪
+ * 说明: 变量名仍为 _0x... 形式，系 obfuscator.io 遗留；以上线索用于快速定位模块职责。
+ * ==================================================================== */
+(function (_0x4b1062) {
+  'use strict';
+
+  if (typeof _0x4b1062 === "undefined") {
+    return;
+  }
+  var _0x1de5a5 = _0x4b1062.cb_polaris;
+  if (!_0x1de5a5 || typeof _0x1de5a5.register !== "function") {
+    console.warn("[polaris-identity] cb_polaris 命名空间未就绪");
+    return;
+  }
+  if (_0x1de5a5.identity && _0x1de5a5.identity._loaded === true) {
+    return;
+  }
+  var _0xea2bde = null;
+  function _0x39cdc4(_0x47b078) {
+    if (!_0x47b078 || typeof _0x47b078 !== "object") {
+      return null;
+    }
+    return {
+      title: _0x47b078.title || _0x47b078.name || "",
+      year: _0x47b078.year || "",
+      mediaType: _0x47b078.mediaType || _0x47b078.type || "movie",
+      embyId: _0x47b078.embyId || null,
+      seriesId: _0x47b078.seriesId || null,
+      seasonId: _0x47b078.seasonId || null,
+      tmdbId: _0x47b078.id || _0x47b078.tmdbId || null,
+      providerIds: _0x47b078.providerIds || {},
+      path: _0x47b078.path || "",
+      sourceServer: _0x47b078.sourceServer || null,
+      _ts: Date.now()
+    };
+  }
+  async function _0x262459(_0x60406c) {
+    if (!_0x60406c) {
+      return null;
+    }
+    try {
+      var _0x4a102f = {
+        canonicalKey: null,
+        tmdbId: _0x60406c.tmdbId,
+        mediaType: _0x60406c.mediaType,
+        title: _0x60406c.title,
+        year: _0x60406c.year,
+        source: "entry",
+        confidence: 0.5,
+        locked: false
+      };
+      if (_0x60406c.tmdbId) {
+        _0x4a102f.canonicalKey = _0x60406c.mediaType + ":" + _0x60406c.tmdbId;
+        _0x4a102f.source = "providerId";
+        _0x4a102f.confidence = 0.95;
+      } else if (_0x60406c.title) {
+        _0x4a102f.canonicalKey = "title:" + _0x60406c.title + ":" + (_0x60406c.year || "");
+        _0x4a102f.source = "titleYear";
+        _0x4a102f.confidence = 0.6;
+      }
+      return _0x4a102f;
+    } catch (_0x4c0d5b) {
+      console.warn("[polaris-identity] resolveCanonical error:", _0x4c0d5b && _0x4c0d5b.message || _0x4c0d5b);
+      return null;
+    }
+  }
+  function _0x422e62(_0x32db3e, _0x280a22) {
+    if (!_0x32db3e || typeof _0x32db3e !== "object") {
+      return;
+    }
+    if (!_0x280a22 || typeof _0x280a22 !== "object") {
+      return;
+    }
+    try {
+      var _0x1ad176 = _0x32db3e._polaris || {};
+      Object.defineProperty(_0x32db3e, "_polaris", {
+        enumerable: false,
+        configurable: true,
+        writable: true,
+        value: Object.assign({}, _0x1ad176, _0x280a22)
+      });
+      _0xea2bde = _0x32db3e._polaris;
+    } catch (_0x50373a) {
+      console.warn("[polaris-identity] attachToDetailData error:", _0x50373a && _0x50373a.message || _0x50373a);
+    }
+  }
+  function _0x3ae9af(_0x33839b, _0x367641) {
+    if (!_0x33839b || !_0x367641) {
+      return;
+    }
+    try {
+      var _0x38a34e = _0x33839b._polaris;
+      if (!_0x38a34e) {
+        return;
+      }
+      if (_0x367641.id || _0x367641.tmdbId) {
+        _0x38a34e.tmdbId = _0x367641.id || _0x367641.tmdbId;
+        if (_0x38a34e.canonicalIdentity) {
+          _0x38a34e.canonicalIdentity.tmdbId = _0x38a34e.tmdbId;
+          _0x38a34e.canonicalIdentity.canonicalKey = (_0x38a34e.entryContext && _0x38a34e.entryContext.mediaType || "movie") + ":" + _0x38a34e.tmdbId;
+        }
+      }
+    } catch (_0x45718b) {
+      console.warn("[polaris-identity] mergeMetadata error:", _0x45718b && _0x45718b.message || _0x45718b);
+    }
+  }
+  function _0x4fc179() {
+    return _0xea2bde || null;
+  }
+  _0x1de5a5.identity = _0x1de5a5.identity || {};
+  _0x1de5a5.identity.buildEntryContext = _0x39cdc4;
+  _0x1de5a5.identity.resolveCanonical = _0x262459;
+  _0x1de5a5.identity.attachToDetailData = _0x422e62;
+  _0x1de5a5.identity.mergeMetadata = _0x3ae9af;
+  _0x1de5a5.identity.getActiveContext = _0x4fc179;
+  _0x1de5a5.identity._loaded = true;
+  _0x1de5a5.register("polaris-identity", async function () {
+    if (typeof _0x1de5a5.identity.buildEntryContext !== "function") {
+      throw new Error("buildEntryContext not a function");
+    }
+    var _0x5333f4 = _0x39cdc4({
+      title: "test",
+      id: 1
+    });
+    if (!_0x5333f4 || _0x5333f4.tmdbId !== 1) {
+      throw new Error("buildEntryContext self-test failed");
+    }
+  });
+})(typeof window !== "undefined" ? window : this);

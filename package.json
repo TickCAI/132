@@ -1,0 +1,10 @@
+{
+  "name": "polaris-frontend-restored",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "check": "node tools/check.mjs"
+  }
+}

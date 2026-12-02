@@ -1,0 +1,6625 @@
+/* ====================================================================
+   Cinema Player — MPV Overlay  (complete rebuild)
+   
+   ★ Core architecture fix (click-through):
+     - Every popup uses  visibility:hidden + pointer-events:none  by default
+     - Only .popup.open  gets  visibility:visible + pointer-events:auto
+     - Hidden panels can NEVER intercept clicks on content below them
+   ==================================================================== */
+
+/* [cineui-20260716 用户拍板] 客户端顶栏同款字体注入: 双 @font-face 与主窗 styles/main.css:32265/32277
+   逐字同源(src 前缀 styles/ = 本文件与主窗 index.html 同根目录, junction 两侧同一 ttf;
+   tauri.conf CSP font-src 'self' 放行同源字体)。宽域 400 900 声明 = 任何字重命中唯一真实字面,
+   机制上杜绝合成假粗(与主窗声明语义一致); 字体文件按需懒加载, 未命中字面不产生 IO。 */
+/* [合规] 已移除商业字体 @font-face，改用系统开源字体栈 */
+/* [合规] 已移除商业字体 @font-face，改用系统开源字体栈 */
+
+:root {
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    sans-serif;
+  --font-nav:
+    "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei",
+    "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Hiragino Sans GB",
+    system-ui, sans-serif; /* [cineui-20260716] 客户端顶栏导航字体栈(main.css:13156 .lib-nav-item 逐字同源) */
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(0.25, 1, 0.25, 1);
+  --bounce: cubic-bezier(0.175, 0.885, 0.32, 1.2);
+  --press: cubic-bezier(0.2, 0, 0, 1);
+  --dock-scale: 1; /* [dockscale 20260721] 底栏四簇统一缩放系数(computeDockScale 引擎唯一写入点) */
+  --pip-center-boost: 1.25; /* [pipkit 20260723] 小窗(PiP)下中央簇(播放/倍速/快进快退)同比例放大系数; CSS 渲染与 JS 求解器喂入共用同一值(数学精确保持全部防重叠契约) */
+  --pip-ui-scale: 1; /* [pipkit 20260723] 小窗下 LOGO/杜比视界标识同比例自适应缩放系数(_pipUiScaleApply 唯一写入点: clamp(0.34, 视口宽/1492, 1)) */
+  --white: #ffffff;
+  --white60: rgba(235, 235, 245, 0.6);
+  --white30: rgba(235, 235, 245, 0.3);
+  --gold: #dfae4a;
+  --blue: #0a84ff;
+  --green: #32d74b;
+  --sep: rgba(255, 255, 255, 0.06);
+  --glass: rgba(11, 11, 11, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --btn-bg: rgba(255, 255, 255, 0.07);
+  --btn-hover: rgba(255, 255, 255, 0.88);
+  --btn-lit: rgba(58, 43, 0, 0.82);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  font-family: var(--font);
+  overflow: hidden;
+  pointer-events: none; /* Electron: let clicks pass through to MPV */
+}
+/* [ovclip-20260920 用户拍板·底层根治] 覆盖层文档按窗口态裁 16px 圆角。
+   根因: mpv 窗口由 Rust apply_rounded_corners 施加 CreateRoundRectRgn(半径 = rounded.rs DEFAULT_ROUNDED_RADIUS 16 CSS px × DPI),
+   而本窗口(独立顶层透明窗, followers.rs 按 GetWindowRect 1:1 盖在 mpv 之上)从未被裁角, 全仓 SetWindowRgn 无一处指向它;
+   底部对比暗幕(.controls-contrast-scrim: left/right/bottom 全 0, 底端 58% 黑)只在 body.controls-visible 时可见, 一显示就把
+   mpv 已裁掉的两个底角重新涂黑 → "底栏显示态底角变直角"。顶角处覆盖层无不透明内容, 故只有底角出事。
+   机制: clip-path 是组效果, 对 position:fixed 后代同样裁剪(本机 Chromium 实证), 不改变任何元素几何; 被裁角落
+   elementFromPoint 为空 → Rust 探针在那里不会让本窗口接管鼠标, 与 mpv 真实圆角形状一致。CSS 16px 随 DPI 缩放, 与
+   Rust 的 scaled_radius 同一物理半径。全屏/最大化时 Rust 对 mpv SetWindowRgn(null) 去角, 此处按同一状态源(topbar-state
+   → body.is-fullscreen / .is-maximized)同步取消, 三态语义与 rounded.rs 逐一对应; PiP 仍是普通窗口态(Rust 照常裁角), 同裁。
+   不用 SetWindowRgn 裁本窗口: lib.rs 已实证 WebView2 独立 DComp 合成层不受父窗区域裁剪。 */
+body:not(.is-fullscreen):not(.is-maximized) {
+  clip-path: inset(0 round 16px);
+}
+
+/* — Preview mode: body captures events so we can test in browser — */
+body.preview-mode {
+  background: #0a0a0c;
+  pointer-events: auto;
+}
+.preview-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(
+      ellipse 80% 60% at 50% 40%,
+      rgba(20, 30, 60, 0.4),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 60% 80% at 30% 70%,
+      rgba(40, 15, 30, 0.3),
+      transparent
+    ),
+    linear-gradient(180deg, #0a0a0c, #0f1014);
+}
+
+/* ====================================================================
+   0. [dvroot-D2 20260814 用户拍板] 播放窗口缩放热区
+   --------------------------------------------------------------------
+   mpv 以 --border=no 启动, 原生尺寸边框只有 SM_CXSIZEFRAME(~4px 物理), 且本覆盖层按
+   GetWindowRect 1:1 盖在 mpv 之上 → 125% 缩放下四角几乎不可能命中。此处提供足够大的热区。
+
+   z-index: 9 是刻意选的 —— 本文件 body 级固定层的最小 z-index 是 10(.logo-area),
+   其余为 15/20/30/40/50/55/100/9999/99999/100002。热区压在【所有】UI 之下, 因此
+   Rust 探针的 document.elementFromPoint 在任何控件区域都会先命中控件, 热区只在
+   真正裸露的窗口边缘生效 —— 结构上不可能挡住任何按钮, 无需逐个避让。
+
+   命中链: Rust 探针(overlay_wiring.rs 每 50ms 推送物理坐标) → elementFromPoint →
+   _isOverlayHoverInteractive 白名单命中 .mpv-resize-hot → WS_EX_TRANSPARENT=false
+   → 本窗口开始收鼠标 → pointerdown 交给 Rust 原生跟踪线程。
+   全屏 / 最大化 / 画中画 三态一律隐藏: 前两者缩放无意义且会与窗口状态机打架(Rust 侧
+   同样以 is_zoomed/is_iconic 二次拒绝; [maxroot-20261002] 最大化 = 铺满工作区, 另以 is_filling_work_area 拒绝),
+   PiP 几何由应用自管。
+   ==================================================================== */
+.mpv-resize-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+body.is-fullscreen .mpv-resize-frame,
+body.is-maximized .mpv-resize-frame,
+body.is-pip .mpv-resize-frame {
+  display: none;
+}
+/* [cursorroot-20260918 用户拍板·底层根治] 控件隐藏态缩放热区不可命中(状态源 = 下方"hidden state hard-lock"同一组 body 类)。
+   否则窗口化时光标停在窗边 8px / 四角 20px 内, 热区始终可命中 → 覆盖层持续收鼠标、光标归 WebView(缩放光标), mpv 永远
+   拿不回光标 → 不自动隐藏。pointer-events:none 使 elementFromPoint 跳过热区 → 探针判非交互 → 覆盖层回穿透(Rust 交还光标)。
+   动一下鼠标 → showControls → body.controls-visible 恢复 → 热区即恢复可命中, 缩放功能不受影响; 无源态与顶栏同样豁免。 */
+body:not(.controls-visible):not(.preview-mode):not(.mpv-nosource)
+  .mpv-resize-hot {
+  pointer-events: none;
+}
+.mpv-resize-hot {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+}
+.mpv-resize-hot.rz-n {
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.mpv-resize-hot.rz-s {
+  bottom: 0;
+  left: 20px;
+  right: 20px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.mpv-resize-hot.rz-w {
+  left: 0;
+  top: 20px;
+  bottom: 20px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.mpv-resize-hot.rz-e {
+  right: 0;
+  top: 20px;
+  bottom: 20px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.mpv-resize-hot.rz-nw {
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+}
+.mpv-resize-hot.rz-ne {
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nesw-resize;
+}
+.mpv-resize-hot.rz-sw {
+  bottom: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nesw-resize;
+}
+.mpv-resize-hot.rz-se {
+  bottom: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+}
+
+/* ====================================================================
+   1. TMDB Logo — top center
+   ==================================================================== */
+.logo-area {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 16px;
+  pointer-events: none;
+  z-index: 10;
+}
+.logo-wrap {
+  max-width: 140px;
+  max-height: 50px;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transition:
+    opacity 0.6s var(--ease),
+    transform 0.6s var(--ease);
+  filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+  visibility: hidden;
+}
+.logo-wrap.visible,
+.preview-mode .logo-wrap {
+  opacity: 0;
+  transform: none;
+}
+body.controls-visible .logo-wrap.visible,
+.preview-mode .logo-wrap {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+.logo-wrap img,
+.logo-wrap svg {
+  max-width: 140px;
+  max-height: 50px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* ====================================================================
+   1.5 Dolby Vision badge — top left
+   ==================================================================== */
+.dv-badge {
+  /* [mpvbatch-req2] 单行 logo 较矮 → top 16→24 使其与中央顶部 logo(top16+~35px, 中心≈33.5) 上下水平线居中对齐 */
+  position: fixed;
+  top: 24px;
+  left: 20px;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0s linear 0.5s;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}
+/* 杜比标识与底部播放栏共享 controls-visible 这一条显隐真源；DV 状态只决定“是否具备显示资格”。 */
+body.controls-visible .dv-badge.visible,
+.preview-mode .dv-badge.visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0s linear 0s;
+}
+.dv-badge svg {
+  width: 150px;
+  height: auto;
+} /* [R4a 20260621] 杜比视界标识等比放大 126→150(height:auto 保等比, 位置 top:24/left:20 不变) */
+.dv-badge.dv-dim {
+  filter: brightness(0.5) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+
+/* [pipkit 20260723] 小窗(PiP)下 中上方 LOGO 与 左上角杜比视界标识 同比例自适应缩小:
+   --pip-ui-scale = clamp(0.34, 视口宽/1492, 1) 由 JS 连续计算(resize + toggle-pip 双驱动)。
+   ① LOGO 缩放挂在 .logo-area 容器(transform-origin 顶部中心) — 不触碰 .logo-wrap 自身的
+     显隐 transform 动画(119 行 transform:none 语义原样保留), padding-top:16 一并等比 = 位置同比;
+   ② 杜比标识直接 transform 缩放(其基础态无 transform, 零冲突), top/left 锚点亦 calc 同比 —
+     尺寸与边距全量等比 = 字面意义的"同比例缩小"; 二者均 pointer-events:none 纯视觉, 不影响命中。 */
+body.is-pip .logo-area {
+  transform: scale(var(--pip-ui-scale, 1));
+  transform-origin: 50% 0;
+}
+body.is-pip .dv-badge {
+  top: calc(24px * var(--pip-ui-scale, 1));
+  left: calc(20px * var(--pip-ui-scale, 1));
+  transform: scale(var(--pip-ui-scale, 1));
+  transform-origin: 0 0;
+}
+
+/* [mpvbatch-req3] 字幕延迟 OSD: 中上方 LOGO 下方(top 84 留足间隔), 居中, 深玻璃药丸 + 白字, 由 user-data/kop-subdelay 触发 */
+.osd-center-msg {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  z-index: 11;
+  pointer-events: none;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s var(--ease),
+    transform 0.25s var(--ease);
+}
+.osd-center-msg.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* [mpvbatch-req4] 快进/快退 正中央闪现: Apple TV 风, 加粗圆滑饱满, 单色白(无彩色), 由 user-data/kop-seek-flash 触发 */
+.seek-flash {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s var(--ease),
+    transform 0.2s var(--ease);
+}
+.seek-flash.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+}
+.seek-flash-icon {
+  /* [ovlglass-white] 白色系 iOS26 液态玻璃: 高透明白底 + 左上镜面高光 + 亮白描边 + 柔外阴影 + 内顶高光;
+     本覆盖层悬浮在 mpv 视频(另一 HWND)之上, backdrop-filter 无法可靠模糊视频, 故靠"足够支撑的白底 + 高光/描边"
+     在亮/暗任意画面下都高级不发虚; 图标改深色保证对比 (见 color)。@supports/@media 兜底见下方。 */
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(
+      120% 120% at 30% 22%,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.3) 42%,
+      rgba(248, 249, 252, 0.1) 100%
+    ),
+    rgba(244, 246, 250, 0.8);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.22),
+    0 1px 1px rgba(0, 0, 0, 0.05),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -8px 16px rgba(255, 255, 255, 0.25);
+  color: rgba(28, 28, 32, 0.88);
+}
+.seek-flash-icon svg {
+  width: 42px;
+  height: 42px;
+  display: block;
+}
+.seek-flash-secs {
+  color: rgba(28, 28, 32, 0.88);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+/* [ovlglass-white] 兜底: blur 不支持时升高白底不透明度防发虚; 降透明度偏好时关 blur 退实色 */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .seek-flash-icon {
+    background:
+      radial-gradient(
+        120% 120% at 30% 22%,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(248, 249, 252, 0.2) 100%
+      ),
+      rgba(244, 246, 250, 0.92);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .seek-flash-icon {
+    background: rgba(245, 246, 250, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ====================================================================
+   2. Bottom dock (Dynamic Dock — two glass pill containers)
+   ==================================================================== */
+.dock-wrap {
+  position: fixed;
+  bottom: 8px;
+  right: 24px;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-wrap,
+.preview-mode .dock-wrap {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.dock-side-wrap {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-side-wrap,
+.preview-mode .dock-side-wrap {
+  opacity: 1;
+  visibility: visible;
+}
+/* [pipkit 20260723] 左侧中心簇(锁定 + 精简切换): 与右侧 .dock-side-wrap 完全镜像的第五簇 —
+   锚点 left:24/top:50%(与既有五锚点契约同族, 求解器 side 约束按左右侧栏取高者喂入),
+   外层纯定位器 + 内层 .dock-scale-sideleft 接入统一 --dock-scale; 显隐/过渡逐字对称右侧栏。 */
+.dock-sideleft-wrap {
+  position: fixed;
+  left: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-sideleft-wrap,
+.preview-mode .dock-sideleft-wrap {
+  opacity: 1;
+  visibility: visible;
+}
+.dock.dock-bare {
+  background: none;
+  border: none;
+  box-shadow: none;
+  gap: 16px;
+  padding: 0;
+}
+.dock-ep-wrap {
+  position: fixed;
+  left: 24px;
+  bottom: 8px;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  /* [lefthide-20260902 用户拍板] 左簇(选集/杜比/章节/音量)显隐动画与右簇 .dock-wrap / 中簇 .dock-center-wrap 同款:
+     淡入 + 上浮 10px(原只淡入, 而簇内剧情药丸自带上浮 → 同一簇两种动效, 观感割裂)。药丸的独立动画同批撤销, 整簇一体。 */
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-ep-wrap,
+.preview-mode .dock-ep-wrap {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+/* [R5后] uosc 左下音轨按钮已移除, 全屏不再需要右移避让; 与非全屏对齐 */
+body.is-fullscreen .dock-ep-wrap {
+  left: 24px;
+}
+/* [R6后] 音量已移出至 .dock-vol-wrap; 此处 dock-bare 仅余杜比 bDV, 取消原音量补偿偏移(left:0), 与 bEp 保持自然 gap */
+.dock-ep-wrap .dock.dock-bare {
+  position: relative;
+  left: 0;
+}
+/* [R7+R8位] 居中容器: 播放/暂停 + 倍速 水平居中(与 docks 同水平线 bottom:8px)。 */
+.dock-center-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%) translateY(10px);
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-center-wrap,
+.preview-mode .dock-center-wrap {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  visibility: visible;
+}
+/* [R6] 音量按钮独占左下角(R5 已清空 uosc 左下两项)。音量条 volPill 动态跟随 bVol(volTogglePill 读 getBoundingClientRect)。 */
+.dock-vol-wrap {
+  position: fixed;
+  left: 24px;
+  bottom: 8px;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .dock-vol-wrap,
+.preview-mode .dock-vol-wrap {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+/* [dockscale 20260721] 统一缩放层: 外层 wrap 只当纯定位器(固定锚点 + opacity/visibility +
+   显隐 translate 动画), 内层 .dock-scale 承接原 wrap 的 flex 排列并整体 scale(var(--dock-scale))。
+   要点: ① transform 不参与布局 → 五个锚点(左24/中50%/右24/侧24/进度条56)永不变;
+        ② 缩放值不设 transition → 窗口骤缩时无动画追赶期, 任意帧零重叠;
+        ③ transform-origin 钉死在各簇锚点角(右下/中下/左下/右中);
+        ④ pointer-events:none 与原 wrap 语义一致, 内部 .dock/.btn 自带 auto;
+        ⑤ elementFromPoint 命中链不变(closest('.dock') 向上匹配, 中间层透明)。 */
+.dock-scale {
+  display: flex;
+  transform: scale(var(--dock-scale));
+  pointer-events: none;
+}
+.dock-scale-right {
+  gap: 8px;
+  transform-origin: 100% 100%;
+}
+.dock-scale-center {
+  gap: 8px;
+  transform-origin: 50% 100%;
+}
+.dock-scale-left {
+  align-items: center;
+  gap: 16px;
+  transform-origin: 0 100%;
+}
+.dock-scale-side {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: 100% 50%;
+}
+.dock-scale-sideleft {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: 0 50%;
+} /* [pipkit 20260723] 左侧栏缩放层(origin 左中, 镜像右侧栏) */
+.dock.dock-ep {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+.dock.dock-ep:hover {
+  background: none;
+}
+.dock-side-wrap .dock {
+  flex-direction: column;
+}
+/* ════════════════════════════════════════════════════════════════════
+   [pipkit 20260723] 锁定 + 小窗精简播放栏 + 中央簇 PiP 放大 — 样式总块
+   ════════════════════════════════════════════════════════════════════ */
+/* ① 左侧簇按钮: iOS 生态高级克制 — 无任何背景/边框/药丸, 纯白描边图标 + 既有投影保证亮场景可读;
+     hover 仅轻微放大提亮(对齐 .cine-top-btn 手感), active 下压; 命中链 .dock → 既有 hover 白名单零改动。 */
+.dock-sideleft-wrap .dock {
+  flex-direction: column;
+  gap: 10px;
+}
+.sideleft-btn,
+.sideleft-btn:hover {
+  background: transparent;
+}
+.sideleft-btn {
+  opacity: 0.88;
+  transition:
+    opacity 0.18s var(--ease),
+    transform 0.26s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.sideleft-btn:hover {
+  opacity: 1;
+  transform: scale(1.12);
+}
+.sideleft-btn:active {
+  transform: scale(0.9);
+  transition: transform 0.05s cubic-bezier(0.3, 0, 0.6, 1);
+}
+.sideleft-btn svg {
+  width: 18px;
+  height: 18px;
+}
+#bLock.locked {
+  opacity: 1;
+}
+.sideleft-btn.lit-simple {
+  opacity: 1;
+} /* 精简模式生效中 → 图标满亮(与锁定态同款克制示能, 无底无边框) */
+/* ② 精简切换按钮仅小窗(PiP)模式在场(需求: 该切换能力只属于小窗); 锁定态下同样让位(锁定=仅剩锁钮)。 */
+#bSimple {
+  display: none;
+}
+body.is-pip #bSimple {
+  display: inline-flex;
+}
+body.ui-locked #bSimple {
+  display: none !important;
+}
+/* ③ 小窗下中央簇(快进快退秒数/播放暂停/倍速)同比例放大: 渲染 = --dock-scale × --pip-center-boost;
+     求解器侧由 _dockScaleApply 喂入同倍率放大后的中簇自然尺寸 → k×(boost×W) 与本 transform 逐字同构,
+     全部碰撞约束(簇间 8px/进度条 4px)在放大后依然数学精确成立, 契约测试核心块零触碰。
+     精简/正常两种小窗播放栏状态一体生效(选择器只锚 body.is-pip)。 */
+body.is-pip .dock-scale-center {
+  transform: scale(calc(var(--dock-scale) * var(--pip-center-boost, 1)));
+}
+/* ④ 小窗精简模式: 播放栏只保留 中下方三键簇 + 右侧截图/小窗 + 左侧锁/精简切换 + 中上 LOGO + 左上杜比标识。
+     其余(右下功能簇/左下选集簇/剧情药丸/空音量位/进度条/顶栏窗控)一律 display:none —
+     display 级隐藏使未缩放层 offsetWidth=0 → 缩放求解器自动释放对应碰撞约束(中央簇获得最大化空间);
+     topbar 保留 mpv-nosource 豁免(无源态 ✕ 永可达, 与 D2 硬锁豁免同语义)。 */
+body.is-pip.pip-simple .dock-wrap,
+body.is-pip.pip-simple .dock-ep-wrap,
+body.is-pip.pip-simple .dock-vol-wrap,
+body.is-pip.pip-simple #progressWrap,
+body.is-pip.pip-simple:not(.mpv-nosource) .topbar-wrap {
+  display: none !important;
+}
+/* Plot summary pill */
+.dock-plot-wrap {
+  /* [mpvbatch-req6] 根治全屏偏移: 原 position:fixed + left:270px 魔数 → 改为 .dock-ep-wrap 内 flex 末项,
+     自然排在 [选集][杜比][解码][音量] 之后(gap 16px), 全屏/最大化/DV开关 均自适应跟随簇尾, 永不与左侧按钮重合。 */
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: min(
+    396px,
+    max(0px, calc(50vw - 360px))
+  ); /* [dockscale 20260721] 负值钳制: 50vw<360 时旧值为负(未定义行为), 现钳到 0=只截文字不塌布局 */
+  /* [lefthide-20260902] 原独立 opacity/visibility/translateY 显隐动画已撤销: 药丸是 .dock-ep-wrap 的 flex 末项,
+     显隐/上浮/淡入全部由父级 .dock-ep-wrap 单点承担(与簇内按钮同一帧同一曲线); 硬锁 pointer-events 规则(:2252/2278)不变。 */
+}
+.btn-plot-pill {
+  pointer-events: auto;
+  min-width: 0;
+  max-width: min(396px, max(0px, calc(50vw - 350px)));
+  height: 22px; /* [dockscale 20260721] 负值钳制 */
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-family: var(--font-nav);
+  font-synthesis: none; /* [cineui-20260716 用户拍板] 剧情简介按钮字体族→顶栏导航同款(仅字体样式; 字号/颜色/字重原值一字未动) */
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.75);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+.btn-plot-pill:hover {
+  color: #fff;
+  transform: translateY(-1px);
+}
+.btn-plot-pill:active {
+  transform: translateY(0) scale(0.98);
+}
+.btn-plot-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.btn-plot-pill.lit {
+  color: #fff;
+}
+.plot-pill-text {
+  min-width: 0;
+  max-width: min(396px, max(0px, calc(50vw - 350px)));
+  overflow: hidden;
+  text-overflow: ellipsis;
+} /* [dockscale 20260721] 负值钳制 */
+/* [plotpill-expand 20260710] 简介药丸结尾处常驻"可展开"chevron 示能(指向上方=面板向上弹出); 纯视觉, 点击仍由整个药丸承接 */
+.plot-pill-expand {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 3px;
+  opacity: 0.6;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+.plot-pill-expand svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+.btn-plot-pill:hover .plot-pill-expand {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.btn-plot-pill:disabled .plot-pill-expand {
+  display: none;
+}
+@media (max-width: 900px) {
+  .dock-plot-wrap {
+    max-width: min(180px, max(0px, calc(50vw - 320px)));
+  } /* [mpvbatch-req6] 去 left/bottom 魔数, 仅留响应式宽度上限 [dockscale 20260721] 负值钳制 */
+  .btn-plot-pill,
+  .plot-pill-text {
+    max-width: min(180px, max(0px, calc(50vw - 312px)));
+  }
+}
+@media (max-width: 640px) {
+  /* [dockscale 20260721] 原 height:20px/font-size:10px 离散尺寸已删(单钮尺寸改由统一 --dock-scale
+     连续承担, 违反同比例契约的档位级改写一律退役); 文字宽度上限保留(只截文案), 负值钳制。 */
+  .dock-plot-wrap {
+    max-width: min(128px, max(0px, calc(50vw - 260px)));
+  }
+  .btn-plot-pill,
+  .plot-pill-text {
+    max-width: min(128px, max(0px, calc(50vw - 254px)));
+  }
+}
+@media (min-width: 1200px) {
+  .dock-plot-wrap,
+  .btn-plot-pill,
+  .plot-pill-text {
+    max-width: min(396px, max(0px, calc(50vw - 350px)));
+  }
+}
+/* [dockscale 20260721] 原 ≤480px 的 .dock-plot-wrap{display:none} 已删除 — 布局契约: 剧情药丸
+   永不因小窗整体消失; 小窗下由文字钳制(可至 0 宽)+统一缩放收窄, 药丸本体与展开示能保留。 */
+/* [mpvbatch-req6] 旧的 is-fullscreen / 最大化「魔数 left 钉死」修复已废弃: 药丸改为 .dock-ep-wrap 内 flex 末项后,
+   全屏/最大化/DV开关 由 flex 流自适应跟随簇尾, 不再需要任何按状态钉死的固定定位(全屏偏移根因即此前的固定 left)。 */
+body.is-fullscreen .btn-plot-pill,
+body.is-fullscreen .plot-pill-text {
+  max-width: min(396px, max(0px, calc(50vw - 350px)));
+} /* [dockscale 20260721] 负值钳制 */
+.btn-dm-dot {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+}
+.btn:hover .btn-dm-dot {
+  background: #fff;
+}
+
+/* — Next Episode button (iOS SF Symbols capsule + progress ring) — */
+.btn-next-ep {
+  pointer-events: auto;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border-radius: 14px;
+  border: none;
+  background: transparent;
+  color: var(--white);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition:
+    background 0.2s var(--ease),
+    opacity 0.3s var(--ease);
+  position: relative;
+}
+.btn-next-ep:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn-next-ep:active {
+  transform: scale(0.92);
+  transition: transform 0.08s var(--press);
+}
+.btn-next-ep:disabled {
+  opacity: 0.25;
+  cursor: default;
+  pointer-events: none;
+}
+/* ring container */
+.next-ep-ring {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.next-ep-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7));
+}
+.next-ep-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2;
+}
+.next-ep-ring-progress {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.88);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke 0.3s var(--ease);
+}
+/* countdown state: ring turns green */
+.btn-next-ep.countdown .next-ep-ring-progress {
+  stroke: rgba(74, 222, 128, 0.9);
+}
+.btn-next-ep.countdown {
+  background: rgba(255, 255, 255, 0.08);
+}
+/* play icon centered in ring */
+.next-ep-ring-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.next-ep-ring-icon svg {
+  width: 8px;
+  height: 8px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7));
+}
+
+.dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 20px;
+  background: rgba(18, 18, 18, 0.88);
+  /* backdrop-filter removed: fixes GPU compositor texture invalidation in transparent BrowserWindow on Z-order change */
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+.dock-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 3px;
+}
+
+/* — individual action button (dock-integrated) — */
+.btn {
+  pointer-events: auto;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 14px;
+  border: none;
+  background: transparent;
+  color: var(--white);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  /* [UI-b3 20260705b] 防高亮: 消 tap 高亮圈/长按菜单/焦点轮廓/文字选区 —— 倍速(1x)、快进秒数(10s)钮此前含文本, 点击/聚焦会露选区闪烁与 UA focus 环, 播放键(纯图标)不露, 现三键统一 */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* [UI-b5 20260705b] iOS 化点击手感: 定向 transform + 弹簧回弹(去笼统 all .2s 的飘/松散廉价感; 松手带轻微过冲=Q弹跟手) */
+  transition:
+    transform 0.26s cubic-bezier(0.34, 1.5, 0.64, 1),
+    background 0.18s var(--ease);
+}
+.btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn:active {
+  transform: scale(0.9);
+  transition: transform 0.05s cubic-bezier(0.3, 0, 0.6, 1);
+}
+.btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.9;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+}
+.btn .btn-text {
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.95),
+    0 2px 5px rgba(0, 0, 0, 0.7);
+}
+.btn.icon-only {
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  justify-content: center;
+}
+.btn.icon-only svg {
+  width: 17px;
+  height: 17px;
+}
+/* [mega9req-20260621] R1: 播放/暂停键适度放大(34→40) + 内部三角=海报墙 Hero 播放键同款圆润饱满图标; 倍速/快进标签改 iOS 加粗饱满(对齐字幕列表 .sub-slider-val) */
+#bPlay.icon-only {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+}
+#bPlay.icon-only svg {
+  width: 26px;
+  height: 26px;
+} /* [progui-20260902 用户拍板] 仅播放/暂停图标同比例放大 22→26(×1.18, 40px 圆钮不动, 留 7px 内边距不顶边) */
+/* [bPlay-icononly-tune 20260706] 播放/暂停键定向微调(仅 #bPlay, 其它 .btn 一律不动; ID 特异性精确只赢 bPlay):
+   需求3: 去 :hover 白底方块(原 .btn:hover rgba(255,255,255,.16))→ 始终纯图标; 其它 dock 按钮 hover 高亮保持不变。
+   需求4: 收紧点击触感 —— 更快更深下压(scale .9→.86, .05s→.04s) + 短促跟手回弹(.26s→.14s, 过冲 y2 1.5→1.03), 消除原 .btn 共享弹簧的"飘/松散"感。 */
+#bPlay:hover {
+  background: transparent;
+}
+#bPlay.icon-only {
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0.9, 0.25, 1.03),
+    background 0.18s var(--ease);
+}
+#bPlay:active {
+  transform: scale(0.86);
+  transition: transform 0.04s cubic-bezier(0.4, 0, 0.6, 1);
+}
+#bSpeedLabel,
+#bSeekLabel {
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+/* highlighted state */
+.btn.lit {
+  background: var(--white);
+  color: #000;
+}
+.btn.lit .btn-text {
+  color: #000;
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 4px rgba(255, 255, 255, 0.7);
+}
+.btn.lit svg {
+  opacity: 1;
+  color: #000;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.95))
+    drop-shadow(0 1px 4px rgba(255, 255, 255, 0.65));
+}
+.btn.lit:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+.btn.lit:hover .btn-text {
+  color: #000;
+}
+.btn.lit:hover svg {
+  color: #000;
+}
+
+/* Z icon inside PRO button — same gradient as .z-mark in PRO panel */
+.btn-z {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  font-weight: 900;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  background: none;
+  flex-shrink: 0;
+  margin-right: 1px;
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.95),
+    0 2px 5px rgba(0, 0, 0, 0.7);
+}
+.btn-pro {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  padding: 4px 14px;
+  transition: all 0.5s var(--ease);
+}
+.btn-pro:hover {
+  background: #fff;
+  border-color: #fff;
+}
+.btn-pro:hover .btn-z {
+  color: #000;
+  -webkit-text-fill-color: #000;
+}
+.btn-pro:hover .btn-text {
+  color: #000;
+}
+.btn-pro .btn-text {
+  font-weight: 900;
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+.btn.lit.btn-pro {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.btn.lit.btn-pro .btn-z {
+  color: #000;
+  -webkit-text-fill-color: #000;
+}
+.btn.lit.btn-pro .btn-text {
+  color: #000;
+}
+.btn.lit.btn-pro:hover {
+  background: #fff;
+  border-color: #fff;
+}
+
+/* ====================================================================
+   3. Popup system  ★★★ THE CRITICAL FIX ★★★
+
+   Default state: visibility:hidden + pointer-events:none
+   This REMOVES the element from the browser's hit-test tree entirely.
+   Open state:    visibility:visible + pointer-events:auto
+   
+   Previous architecture used opacity:0 + pointer-events:auto on child
+   panels, which meant invisible panels were intercepting clicks.
+   ==================================================================== */
+/* 亮场景可读性底层：纯视觉渐变位于所有进度条/按钮之后，不参与鼠标命中。
+   与 controls-visible 同步，只增强底部区域的明暗分离，不改变任何控件尺寸或锚点。 */
+.controls-contrast-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 132px;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.24) 42%,
+    rgba(0, 0, 0, 0.58) 100%
+  );
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0s linear 0.5s;
+}
+body.controls-visible .controls-contrast-scrim,
+.preview-mode .controls-contrast-scrim {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0s linear 0s;
+}
+body.is-pip.pip-simple .controls-contrast-scrim {
+  display: none;
+}
+
+/* ====================================================================
+   进度条 (自绘) — 跟随 body.controls-visible 显隐; 仅 #progressTrack 捕获鼠标,
+   其余区域 pointer-events:none 保持点击穿透。
+   ==================================================================== */
+#progressWrap {
+  position: fixed;
+  bottom: 56px;
+  left: 24px;
+  right: 24px;
+  height: 26px;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    visibility 0s 0.25s;
+}
+body.controls-visible #progressWrap {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.25s ease,
+    visibility 0s 0s;
+}
+#progressTimeLeft,
+#progressTimeRight {
+  /* [progui-20260902 用户拍板] 字体族 = 客户端顶栏导航选项同款栈(--font-nav, font-synthesis:none 同步); 字号随进度条常态放大 11→12.5;
+     字重/颜色/投影一字不动 */
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 1),
+    0 2px 7px rgba(0, 0, 0, 0.92);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 48px;
+  user-select: none;
+  pointer-events: none;
+}
+#progressTimeRight {
+  text-align: right;
+}
+#progressTrack {
+  /* [progui-20260902 用户拍板] 原 hover 态(7px + .60 内描边)升为默认常态; hover/拖动再放大到 10px(见下方规则) */
+  flex: 1;
+  height: 7px;
+  border-radius: 5px;
+  --progress-track-white: rgba(255, 255, 255, 0.32);
+  --progress-buffer-white: rgba(255, 255, 255, 0.58);
+  --progress-played-white: #fff;
+  background: var(--progress-track-white);
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+  isolation: isolate;
+  /* iOS 浅白透明底轨：长条材质本体只使用纯白透明度，不复用图标的整形黑色投影，
+     避免长阴影将底轨染成黑灰线；亮场景可读性由底栏共享的 controls-contrast-scrim 承担。 */
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.6);
+  /* 逐字复用底栏 .btn 的防高亮/长按/焦点/选区处理。 */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: height 0.15s ease;
+}
+/* [R2+R3] 透明命中缓冲: 4px 细轨道向上下各扩 8px → 约 20px 可点高度, 防误点、易精准点击。
+   上下对称且限制在 26px #progressWrap 内, 绝不下探到底部 docks(progress 在 bottom:56px、
+   docks 在 bottom:8px)。::before 在子元素绘制层之下且全透明, 不遮挡 fill/handle/tooltip;
+   命中事件 target 仍解析为 #progressTrack, seek 走原 pointer 链(横向 _progFrac 不受纵向扩展影响)。 */
+#progressTrack::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  bottom: -8px;
+}
+#progressTrack:hover,
+#progressTrack.dragging {
+  height: 10px;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.66);
+}
+#progressBuffer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 2;
+}
+/* 缓冲层恒为透明全宽容器；真实 ranges 与标量回退都先统一裁成“当前位置之后”的真段再绘制。
+   缓存位于已播层之上但绝不进入已播区，避免已播白光/边框再次吞掉短缓存尾段。 */
+#progressBuffer .buf-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: var(--progress-buffer-white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.24),
+    inset -1px 0 0 rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+#progressFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 5px;
+  background: var(--progress-played-white);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.18),
+    inset -1px 0 0 rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+#progressHandle {
+  /* [progui-20260902 用户拍板] 播放点改 tvOS 风: 12px 纯白圆点, 去 1px 深色硬环与厚投影(原 13px 三层黑影过于醒目臃肿),
+     仅保留一层柔和环境影保证亮场景可辨; hover 由 .6 缩放弹到 1(与 .btn 弹簧同族), 离开随轨道一起收起。 */
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  transform: translate(-50%, -50%) scale(0.6);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.45),
+    0 0 0 0.5px rgba(0, 0, 0, 0.14);
+  opacity: 0;
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+  pointer-events: none;
+  z-index: 4;
+}
+#progressTrack:hover #progressHandle,
+#progressTrack.dragging #progressHandle {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+/* [iso2-B4 20260714] 章节刻度层: 铺满轨道且不参与命中(拖动/点击/hover 全归 #progressTrack 既有逻辑) */
+#progressChapters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.chap-tick {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.54),
+    0 1px 3px rgba(0, 0, 0, 0.3);
+  /* [chapfade-20260918 用户拍板] 章节点默认隐藏, 只在悬停/拖动进度条时显现 —— 与播放点 #progressHandle 同一显隐条件
+     与同一节奏(opacity .16s)。进度条命中面 #progressWrap 在 _isOverlayHoverInteractive 白名单内, 覆盖层于此可命中,
+     :hover 真实成立; .dragging 让拖动越出轨道时章节点不闪没。_chapRenderTicks 只写内联 left, 与本规则无冲突。 */
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#progressTrack:hover .chap-tick,
+#progressTrack.dragging .chap-tick {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.85);
+}
+/* [iso2-B4] 章节弹窗: 列表可滚(长片 30+ 章), 时间戳右对齐弱化; opacity 取色 → 深浅主题通吃 */
+.popup.popup-chap {
+  bottom: 120px;
+  left: 0;
+  width: 300px;
+} /* [dockswap-20260902] 章节键入左簇 → left 由 positionChapPopup 动态锚定(原 right:150 对应旧右簇位) */
+.popup-chap .chap-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.popup-chap .chap-scroll::-webkit-scrollbar {
+  display: none;
+}
+.chap-time {
+  margin-left: auto;
+  padding-left: 10px;
+  font-size: 11px;
+  color: rgba(60, 60, 67, 0.6);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+} /* [chapink-20260920] opacity 取色→颜色令牌(浅底下 opacity 继承白=看不清), 令牌同 .sub-menu-arrow */
+#progressTooltip {
+  position: absolute;
+  left: 0%;
+  bottom: 16px;
+  z-index: 6;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+#progressTrack:hover #progressTooltip,
+#progressTrack.dragging #progressTooltip {
+  opacity: 1;
+}
+/* [批次E·req4] 进度条 hover 缩略图预览盒 (iOS 圆角, 向上弹出, 缩略图占满) */
+#progressThumb {
+  position: absolute;
+  left: 0%;
+  bottom: 36px;
+  z-index: 5;
+  transform: translateX(-50%);
+  width: 168px;
+  height: 94px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.6);
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s 0.12s;
+}
+#progressThumb.show {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s 0s;
+}
+#progressThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* [fsclean 20260813] 原「全屏 iOS 白色毛玻璃」整块外观覆盖已删除(scrim 白灰渐变+白发丝内高光、
+   .dock 白底+1px 白边+0.6px 深色外键线、btn/svg/btn-text/divider/btn-pro 反色、#progressTooltip
+   与 #progressThumb 翻白)。根因: 该块仅在 body.is-fullscreen 命中, 使全屏底栏出现窗口态没有的
+   灰白背景带与白色边框层。删除后全屏直接继承窗口态基础样式(.controls-contrast-scrim:545 黑色压暗
+   渐变 / .dock:441 rgba(18,18,18,.88) / #progressTooltip:677 / #progressThumb:690), 两态完全一致。
+   仅删外观, 不动 is-fullscreen 几何规则(.dock-ep-wrap:269 / 剧情药丸钳制:412-413)。 */
+/* [Trickplay] 网格雪碧图裁单格层: 默认隐藏; trickplay 命中时 #progressThumb 加 .tp-mode → 显示此层(JS 设 background-image/size/position 裁出当前帧)并隐藏 ffmpeg 整图 */
+#progressThumbTile {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  display: none;
+}
+#progressThumb.tp-mode #progressThumbImg {
+  display: none;
+}
+#progressThumb.tp-mode #progressThumbTile {
+  display: block;
+}
+
+.popup {
+  position: fixed;
+  visibility: hidden; /* removed from hit-test tree */
+  pointer-events: none; /* double guarantee: no click intercept */
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s var(--bounce),
+    visibility 0s 0.26s; /* delay visibility:hidden until animation ends */
+  z-index: 50;
+}
+.popup.open {
+  visibility: visible; /* in hit-test tree */
+  pointer-events: auto; /* clickable */
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s var(--bounce),
+    visibility 0s 0s; /* instant visibility:visible */
+}
+
+.popup-card {
+  background: rgba(28, 28, 30, 0.92);
+  /* backdrop-filter removed: fixes GPU compositor texture invalidation in transparent BrowserWindow on Z-order change */
+  border-radius: 24px;
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.15),
+    0 20px 40px rgba(0, 0, 0, 0.4);
+  padding: 12px 20px;
+  color: var(--white);
+}
+.popup-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--white);
+  letter-spacing: -0.3px;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.popup-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 14px;
+}
+
+/* ★★★ [J2·高级输出] 入口按钮 + 左弹飞出层(显隐范式克隆 .popup, 玻璃复用 .popup-card) ★★★ */
+.output-settings-btn {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 12px;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+}
+.output-settings-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.output-settings-btn:active {
+  transform: scale(0.985);
+}
+.output-btn-chevron {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--white30);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.2s ease,
+    color 0.15s ease;
+}
+.output-btn-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+.output-settings-btn:hover .output-btn-chevron {
+  color: var(--white);
+  transform: translateX(-2px);
+}
+/* [proviewswitch 2026-06-13] PRO 面板内"高级输出"子面板(克隆字幕 .sub-panel-container 范式; 落在 .popup.open 内→hover白名单命中→可点) */
+.pro-panel-container {
+  position: relative;
+  overflow: hidden;
+}
+.pro-panel {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
+}
+.pro-panel-output {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 12px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+}
+.pro-panel-output * {
+  font-family: var(--font-nav) !important;
+  font-synthesis: none;
+}
+.pro-panel-output::-webkit-scrollbar {
+  display: none;
+}
+.pro-panel-container.show-output .pro-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.pro-panel-container.show-output .pro-panel-output {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.pro-panel-output .audio-exclusive-row {
+  margin-top: 10px;
+}
+.pro-panel-output .sub-panel-back {
+  margin-bottom: 6px;
+}
+
+/* [ovlfont-20260902 用户拍板] 字幕设置面板 / 弹幕设置面板 整卡 + PRO 效果主面板: 字体族 = 客户端顶栏导航同款栈(--font-nav),
+   仅字体族(字号/字重/颜色一字不动), font-synthesis:none 同步(方正粗圆单字重, 禁合成假粗); !important 压过面板内各控件既有的
+   var(--font) 显式指定(范式同上方 .pro-panel-output *)。品牌字形 Z 标记(.z-mark 衬线斜体)是标识不是排版文字, 单独保持。
+   [ovlpanel-20260903 用户拍板] 音频面板整卡 / 画面比例面板(.fit-group 非 .popup-card, 单列同款)并入: 同样只换字体族,
+   字号(.popup-aud .sub-menu-text 13px / .fit-name 13px / .fit-desc 10px)与颜色一字不动。 */
+.popup-sub .popup-card, .popup-sub .popup-card *,
+.popup-dm .popup-card, .popup-dm .popup-card *,
+.popup-aud .popup-card, .popup-aud .popup-card *,
+.popup-set .fit-group, .popup-set .fit-group *,   /* [fsback-20260905] 画面三行随迁入设置面板, 字体统一规则跟随(原 .popup-fit 作用域) */
+.popup-pro .pro-panel-main, .popup-pro .pro-panel-main * {
+  font-family: var(--font-nav) !important;
+  font-synthesis: none;
+}
+.popup-pro .pro-panel-main .z-mark {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif !important;
+}
+
+/* ★★★ [ovlbg-20260617] iOS 玻璃统一背景 — 复刻 Hero 收藏键(主窗 #pwHomePage .pw-btn-icon)玻璃语言 ★★★
+   收藏键的 描边/内高光/blur+saturate/box-shadow 逐字节照搬; 唯一适配 = 底色。
+   原因: 本覆盖层是悬浮在 mpv 视频窗口(另一 HWND)之上的"透明窗口", CSS backdrop-filter 无法可靠模糊
+   "另一窗口渲染的视频"(基础 .popup-card:547 注释亦记载 backdrop-filter 曾致透明窗 Z-order 纹理失效而移除)。
+   故若逐字节搬收藏键的 15% 白底, blur 失效时面板=近乎透明白纱、亮场景文字看不清。改用 58% 可读深色底
+   (照搬本工程媒体信息面板已验证的"真液态玻璃"范式: rgba 实底 + 高光散射 + backdrop-filter + @supports/
+   @media 双兜底, 即便 GPU blur 失败也"绝不面板消失")→ 高级深色 iOS 玻璃、替掉发灰廉价、任何画面恒清晰。
+   作用域: 字幕/音频/弹幕/PRO/跳过/视频信息 六面板(取代旧 V7.3.2 深度伪磨砂)。
+   [ovlref-20260902 用户拍板] 版本/设置两面板脱离本浅玻璃家族, 改参考图纯黑皮(专属块见下方 .popup-set/.popup-ver [ovlref] 段);
+   [ovlref-20260902] 原解码弹窗(pDecode)整链删除。三者已从本文件各家族选择器列表逐一剔除(非后置覆盖)。 */
+.popup-sub .popup-card,
+.popup-aud .popup-card,
+.popup-dm .popup-card,
+.popup-pro .popup-card,
+.popup-skip .popup-card,
+.popup-info .popup-card,
+.popup-chap .popup-card,   /* [iso2-B4 20260714] 章节面板 = 同款玻璃底 */
+.popup-speed .popup-card {
+  /* [R9 20260621] 倍速/快进秒数面板背景 = 弹幕面板完全一致 */
+  background:
+    radial-gradient(at 20% 20%, rgba(255, 255, 255, 0.09) 0%, transparent 50%),
+    radial-gradient(at 80% 80%, rgba(255, 255, 255, 0.05) 0%, transparent 55%),
+    rgba(245, 245, 247, 0.8);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    0 18px 44px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+/* 兜底 A: 浏览器不支持 backdrop-filter → 退实色深底(永不"面板消失") */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .popup-sub .popup-card,
+  .popup-aud .popup-card,
+  .popup-dm .popup-card,
+  .popup-pro .popup-card,
+  .popup-skip .popup-card,
+  .popup-info .popup-card,
+  .popup-chap .popup-card,
+  .popup-speed .popup-card {
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(255, 255, 255, 0.09) 0%,
+        transparent 50%
+      ),
+      radial-gradient(
+        at 80% 80%,
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 55%
+      ),
+      rgba(245, 245, 247, 0.92);
+  }
+}
+/* 兜底 B: 系统"减少透明度"偏好 → 退实色深底 + 关 blur */
+@media (prefers-reduced-transparency: reduce) {
+  .popup-sub .popup-card,
+  .popup-aud .popup-card,
+  .popup-dm .popup-card,
+  .popup-pro .popup-card,
+  .popup-skip .popup-card,
+  .popup-info .popup-card,
+  .popup-chap .popup-card,
+  .popup-speed .popup-card {
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(255, 255, 255, 0.09) 0%,
+        transparent 50%
+      ),
+      radial-gradient(
+        at 80% 80%,
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 55%
+      ),
+      rgba(245, 245, 247, 0.95);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ★★★ 视频信息面板专属 · L2 标准液态玻璃 · 安全集成版（2026-04 追加）★★★
+   ═══════════════════════════════════════════════════════════════════════
+   【视觉】严格复刻 L2 预览（iOS 26 Thin Material · 真 backdrop-filter）
+           · blur 30px, saturate 180%, brightness 1.04
+           · 主色 rgba(14,14,18,0.52) — 52% 透明深黑
+           · 双点 radial-gradient 高光散射（与预览完全一致）
+           · 所有 box-shadow 参数与预览 L2 一字不差
+   【作用域】仅覆盖视频信息面板 .popup-info 的 .popup-card 背景
+             其他面板（popup-sub/pro/skip/dm）保留上方 V7.3.2 深度伪磨砂
+             画面设置 .popup-fit 保持不变
+   【特异性】.popup.popup-info .popup-card (0,3,0) > 原共享规则 (0,2,0)
+             Source Order + 高特异性 双保险覆盖
+   【安全保障】
+     ① backdrop-filter + -webkit-backdrop-filter 双前缀（跨 Chromium/WebKit）
+     ② 明确不使用会破坏 backdrop-filter 的 CSS 属性：
+        ✗ transform / will-change:transform / isolation:isolate
+        ✗ opacity<1 / filter / contain:paint|layout
+        （这些属性会创建新 stacking context → backdrop-filter 失效）
+     ③ 兜底 A: @supports not — 浏览器完全不支持时降级为不透明深黑
+     ④ 兜底 B: @media (prefers-reduced-transparency) — 尊重系统偏好
+     ⑤ rgba 本身作为稳定 fallback：即使 GPU blur 渲染失败，
+        用户看到的仍是"52% 透明深黑 + 光斑"，绝不会"面板消失"
+   ═══════════════════════════════════════════════════════════════════════ */
+/* [ovlbg-20260617] 视频信息面板对齐七面板统一玻璃配方(值与上方共享规则逐字节一致, 高特异性仅保覆盖顺序) */
+.popup.popup-info .popup-card {
+  background:
+    radial-gradient(at 20% 20%, rgba(255, 255, 255, 0.09) 0%, transparent 50%),
+    radial-gradient(at 80% 80%, rgba(255, 255, 255, 0.05) 0%, transparent 55%),
+    rgba(245, 245, 247, 0.8);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    0 18px 44px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+/* 兜底 A：浏览器完全不支持 backdrop-filter 时（Chromium 必然支持，此处为防御性代码） */
+/* [auditfix-20260617] 兜底深底对齐统一配方 rgba(20,20,24)(原 rgba(14,14,18), 仅 reduced-transparency 等罕见态可见) */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .popup.popup-info .popup-card {
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(255, 255, 255, 0.09) 0%,
+        transparent 50%
+      ),
+      radial-gradient(
+        at 80% 80%,
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 55%
+      ),
+      rgba(245, 245, 247, 0.92);
+  }
+}
+/* 兜底 B：尊重系统"减少透明度"偏好（macOS 辅助功能 · Windows 性能模式） */
+@media (prefers-reduced-transparency: reduce) {
+  .popup.popup-info .popup-card {
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(255, 255, 255, 0.09) 0%,
+        transparent 50%
+      ),
+      radial-gradient(
+        at 80% 80%,
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 55%
+      ),
+      rgba(245, 245, 247, 0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* [ovlbg-20260617] 原"画面比例面板对齐七面板统一玻璃配方(.popup-fit .fit-group)"已随 [fsback-20260905] 独立弹窗删除而整体移除:
+   三行 .fit-row 现居设置面板(纯黑参考图皮), 沿用 .fit-group 基础深色样式, 不再套弹窗级玻璃底。 */
+/* [ovlbg-20260617] 新统一玻璃底为半透明(58% 深色 + blur)→ 重新加"轻"文字投影, 保证画面高亮时面板
+   文字仍清晰可读(旧 V7.3 因实色伪磨砂衬托而移除; 现底色透明, 投影是亮场景可读性的关键)。
+   仅作用于七面板 + 画面比例面板内的文字, 强度克制(0 1px 2px), 不影响 SVG 图标/开关。 */
+.popup-sub .popup-card,
+.popup-aud .popup-card,
+.popup-dm .popup-card,
+.popup-pro .popup-card,
+.popup-skip .popup-card,
+.popup-info .popup-card,
+.popup-chap .popup-card,
+.popup-speed .popup-card {
+  text-shadow: none; /* [ovlwhite-20260617] 翻白后深字不需黑投影(原为深底亮场景可读而加, 浅底配深字会发糊变脏) */
+}
+
+/* ====================================================================
+   3.5 Skip settings popup (batch 5)
+   ==================================================================== */
+.popup.popup-skip {
+  bottom: 110px;
+  right: 170px;
+  width: 390px;
+  max-width: calc(100vw - 40px);
+}
+.skip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+.skip-row:last-child {
+  border-bottom: none;
+}
+.skip-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+.skip-time-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.skip-time-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.skip-mark-btn {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.68);
+  font: 600 10px/1.2 var(--font);
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.12s ease;
+}
+.skip-mark-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.94);
+}
+.skip-mark-btn:active {
+  transform: scale(0.96);
+}
+.skip-mark-btn:disabled {
+  opacity: 0.42;
+  cursor: wait;
+}
+.skip-segment {
+  width: 32px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  font-family: var(--font);
+  outline: none;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  pointer-events: auto !important;
+  cursor: text;
+  transition: background 0.2s;
+}
+.skip-segment:focus {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.3);
+}
+.skip-sep {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 1px;
+}
+.skip-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 4px;
+}
+.skip-mode-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.skip-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.skip-mode-opt {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.4);
+}
+.skip-mode-opt.active {
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+}
+.skip-prompt-btn {
+  position: fixed;
+  right: 32px;
+  bottom: 120px;
+  z-index: 9999;
+  padding: 10px 22px;
+  border-radius: 14px;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font);
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(45, 45, 45, 0.72);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    0 2px 16px rgba(0, 0, 0, 0.25),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+  pointer-events: none;
+  display: none;
+}
+.skip-prompt-btn.show {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.skip-prompt-btn:hover {
+  background: rgba(60, 60, 60, 0.82);
+}
+.skip-prompt-btn:active {
+  transform: scale(0.97);
+}
+
+/* ====================================================================
+   4. Episode popup — full-width horizontal carousel
+   ==================================================================== */
+.popup.popup-ep {
+  bottom: 95px;
+  left: 20px;
+  right: 20px;
+  max-height: 260px;
+}
+.popup.popup-ep .popup-card {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.ep-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.ep-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ep-header-left::-webkit-scrollbar {
+  display: none;
+}
+
+/* — Episode panel logo / title — */
+.ep-logo {
+  max-height: 36px;
+  max-width: 180px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+  flex-shrink: 0;
+}
+.ep-title-text {
+  display: none;
+}
+
+/* — Season tabs (batch 4) — */
+/* [7req-R1 20260711] 季选择器 iOS 简约白改造: 材质与右上角搜索集数输入框(.ep-search-box)逐字一致
+   (0.5px rgba(255,255,255,.18) 描边 + 全圆角 + blur(8px) + 0.5 白底), tab 文字翻黑。
+   [seasonpill-20260902 用户拍板·底层根治] "高亮出现两层背景边框"的唯一根因: 上述材质原本画在容器
+   .ep-season-tabs 上, 而 .active 又在其内 2px 处再画一块 .95 白底 + 阴影 → 两块完整白面嵌套
+   (单季分支恒 active 最显眼; overflow-x:auto 还把 active 的阴影裁成一道硬边=第二条"边框")。
+   根治 = 容器退为纯排版层(零底/零边/零模糊/零内距), 材质整体下沉到每枚 tab 自身: 默认态 = 原容器材质,
+   选中态 = 同一层直接替换为 .95 白实底(不叠加、无阴影、边框转透明)。单季时只剩一枚白胶囊。
+   垂直尺寸(0.5 边 + 5.5 内距 ×2 = 文字 + 12px)与同行 .ep-range-tabs(2 外距 + 4 内距 ×2)逐值相等。
+   对照 .ep-range-tabs 灰轨形态本无此病, 一字不动。 */
+.ep-season-tabs {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  max-width: 320px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ep-season-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ep-season-tab {
+  padding: 5.5px 10px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+  white-space: nowrap;
+}
+.ep-season-tab:hover {
+  color: rgba(0, 0, 0, 0.85);
+  background: rgba(255, 255, 255, 0.62);
+}
+.ep-season-tab.active {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: transparent;
+  color: #1d1d1f;
+}
+
+/* — Range tabs (episode interval selector) — */
+.ep-range-tabs {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  background: rgba(118, 118, 128, 0.24);
+  border-radius: 8px;
+  padding: 2px;
+  margin-left: 8px;
+  /* ★ 区间按钮过多时限制宽度，超出部分横向滚动（约8个按钮的宽度）★ */
+  max-width: 500px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ep-range-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ep-range-tab {
+  padding: 4px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+  white-space: nowrap;
+}
+.ep-range-tab:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ep-range-tab.active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* — Header right section (search + nav) — */
+.ep-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* — Search box — */
+/* [7req-R1 20260711] iOS 简约白: 背景 深玻璃(20,20,24,.5) → 白玻璃(255,255,255,.5)(同透明度), 黑字黑图标;
+   边框/圆角/blur 逐字保留(= 季选择器对齐基准)。 */
+.ep-search-box {
+  width: 120px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  transition: all 0.3s var(--ease);
+  overflow: hidden;
+}
+.ep-search-box:focus-within {
+  width: 160px;
+  background: rgba(255, 255, 255, 0.62);
+}
+.ep-search-icon {
+  width: 14px;
+  height: 14px;
+  color: rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
+} /* [7req-R1] 黑图标, 白底不再需要白系投影 */
+.ep-search-input {
+  background: transparent;
+  border: none;
+  color: #1d1d1f;
+  font-size: 12px;
+  width: 100%;
+  margin-left: 6px;
+  font-family: var(--font);
+  outline: none;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  pointer-events: auto !important;
+  cursor: text;
+}
+.ep-search-input::placeholder {
+  color: rgba(0, 0, 0, 0.4);
+} /* [7req-R1] 白底深占位符 */
+
+.ep-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.ep-nav-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 0.5px solid rgba(255, 255, 255, 0.18); /* [R5 20260621] 描边保留(与搜索框同款) */
+  background: rgba(255, 255, 255, 0.5);
+  color: #1d1d1f; /* [7req-R1 20260711] iOS 简约白: 同透明度白底 + 黑箭头 */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s var(--bounce);
+}
+.ep-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.66);
+  transform: scale(1.06);
+} /* [7req-R1] 提亮节奏 .5→.66 与原深底版一致 */
+.ep-nav-btn:active {
+  transform: scale(0.9);
+  transition: transform 0.06s var(--press);
+}
+.ep-nav-btn svg {
+  width: 14px;
+  height: 14px;
+} /* [7req-R1] 黑箭头白底, 去白系投影 */
+
+/* — carousel strip — */
+.ep-strip {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 10px 8px 16px;
+  cursor: grab;
+}
+.ep-strip::-webkit-scrollbar {
+  display: none;
+}
+.ep-strip.dragging {
+  cursor: grabbing;
+}
+
+/* — poster card: double-layer border structure (matching controller) —
+   Outer .ep-card uses padding-as-border (background shows through gap).
+   Inner .ep-card-inner clips the content with smaller border-radius.  — */
+.ep-card {
+  flex: 0 0 220px;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  position: relative;
+  cursor: pointer;
+  scroll-snap-align: start;
+  /* [UI-b1 20260705b] 彻底去除白色边框描边: 去 padding-as-border 白缝(padding→0 + bg→transparent) + 去 inset 白高光/白描边环(box-shadow→none); 卡面=纯净圆角海报(.ep-card-inner), 一丝白边都不留 */
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transition: transform 0.3s var(--ease);
+}
+.ep-card:hover {
+  transform: scale(1.02);
+  z-index: 5;
+}
+.ep-card:active {
+  transform: scale(0.97);
+  transition: transform 0.06s var(--press);
+}
+
+/* current episode: expressed via glass check badge (.ep-card-check), no border/glow (B8.3a) */
+.ep-card.current {
+  animation: none;
+  z-index: 5;
+}
+.ep-card.current:hover {
+  transform: scale(1.02);
+}
+
+.ep-card.played {
+  opacity: 0.55;
+}
+
+/* [B8.3 20260705] 覆盖层剧集卡"当前在播"玻璃对号: 逐字复制详情页 .pw-episode-played-check(main.css:7622-7658);
+   置于 .ep-card 层(非 .ep-card-inner, 后者 overflow:hidden 会裁切); 仅 .ep-card.current 时浮现。 */
+.ep-card-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 0.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  z-index: 6;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+.ep-card.current .ep-card-check {
+  opacity: 1;
+  transform: scale(1);
+}
+.ep-card-check svg {
+  width: 14px;
+  height: 14px;
+  fill: #fff;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+
+/* inner container (clips content, shows through border gap) */
+.ep-card-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  overflow: hidden;
+  position: relative;
+  background-color: rgba(28, 28, 30, 0.95);
+}
+
+.ep-card-bg {
+  position: absolute;
+  inset: 0;
+  background-color: #0f1014;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ep-card:hover .ep-card-bg {
+  transform: scale(1.08);
+}
+
+/* ★★★ 2026.04 BUG-D 修复:剧集卡片图片层 — 用 img 元素 + onerror 实现
+   emby URL → TMDB stills 二级兜底。img 在 ep-card-bg 内部填满,
+   失败时由 onerror 内联脚本 hide 自身,回到父级渐变背景。 ★★★ */
+.ep-card-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  border: 0;
+  display: block;
+}
+/* [epfit-20260920 用户拍板·底层根治] 非 16:9 图源(buildEpStrip 的 img onload 按真实比例判定)完整显示不裁切;
+   16:9 图维持上方 cover。
+   [epglass-20260920 用户拍板] 留白改由下方 .ep-card-bg-blur 承接(原为 .ep-card-bg 渐变底); contain 态去掉本层 18% 黑底,
+   使玻璃层不被压暗, 与详情页配方一致。 */
+.ep-card-bg-img.ep-card-bg-img--fit {
+  object-fit: contain;
+  background: transparent;
+}
+/* [epglass-20260920 用户拍板] 非 16:9 图源两侧留白 = 详情页背景大海报加载前的同一配方
+   (main.css .pw-detail-backdrop-blurhash: cover + blur(8px) saturate(120%) + scale(1.05) + 0.6s 淡入):
+   同一 src 再铺一层模糊图垫在主图之下(DOM 恒存在, 由 buildEpStrip 拼装), 只在主图判定为 contain 态时才赋 src 并显现
+   (主图 onload 唯一裁决: 非 16:9 → 同步 src、16:9 → 撤 src), 16:9 主图 cover 铺满时本层零解码零绘制。
+   backdrop-filter 在此不可用: 图片之后只有卡片自身的纯色渐变, 无可模糊的内容, 故与详情页一样用"同图模糊层"。
+   .ep-card-inner overflow:hidden 负责裁掉 scale(1.05) 溢出的模糊边; hover 时随 .ep-card-bg 一起缩放。 */
+.ep-card-bg-blur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  filter: blur(8px) saturate(120%);
+  transform: scale(1.05);
+  transform-origin: center;
+  opacity: 0;
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  border: 0;
+  display: block;
+}
+.ep-card-bg-blur:has(+ .ep-card-bg-img--fit) {
+  opacity: 1;
+}
+
+.ep-card-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.4) 40%,
+    rgba(0, 0, 0, 0.1) 70%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ep-card-num {
+  position: absolute;
+  bottom: 28px;
+  left: 10px;
+  z-index: 3;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.ep-card-now {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  z-index: 3;
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.ep-card-label {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  right: 10px;
+  z-index: 3;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ep-card-play {
+  /* [UI-b2 20260705b] 居中播放图标背景 = 右上角对号按钮 .ep-card-check 同款玻璃(字节级一致配方, 仅尺寸放大), 圆形居中 + 弹簧弹入 */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.85);
+  /* [epcard-play-size 20260706] 需求1: 播放图标整体等比缩小(54→40, 内 svg 22→16), 与 220×~124 卡面更协调(占卡高 44%→32%); 玻璃配方/居中/弹入不变 */
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 0.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  transition:
+    opacity 0.2s var(--ease),
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ep-card:hover .ep-card-play {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+/* [epcard-play-hover-only 20260706] 需求2: 删除"当前集(.current)常驻大播放图标"规则 —— 播放图标改为仅 :hover 浮现(见上一行 .ep-card:hover); 当前集(高亮/在播)身份仍由右上角玻璃对号 .ep-card-check(line 966) 单独表达, 不受影响 */
+/* [7req-R1 20260711] 播放图标 = 客户端海报墙首页 Hero 播放键(#pwSpotlightPlayBtn)同款圆角饱满三角(见 buildEpStrip 的 SVG path);
+   尺寸 16→20px(40px 玻璃圆的 50%, Apple 图标-容器黄金占比区间 45%~55% 中值, 不顶不空); stroke 圆头圆角随 SVG 标记携带。
+   [3req-R2 20260712 用户拍板] 三角图标在 40px 圆钮边框内精确居中: 该 SVG path 的可视包围盒为 x∈[8, 21.04]
+   (含对称描边中心不变), 视觉中心 14.52 ≠ viewBox 中心 12 → 图形在自身 20px 画布内先天右偏
+   (14.52-12)/24×20 ≈ 2.1px; 旧 margin-left:2px 在 flex 居中下再右推 1px, 合计右偏 ~3.1px。
+   修正: 去掉 margin-left, 改 translateX(-2.1px) 精确抵消先天右偏 → 图形视觉中心与圆钮几何中心重合。 */
+.ep-card-play svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+  transform: translateX(-2.1px);
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+/* [folderseason-20260927 用户拍板] "未入库"占位卡(刮削季视图里 TMDB 有、文件夹里没有的集): 与海报详情页缺集占位卡同一外观
+   (.pw-episode-virtual 内联 opacity 0.45 + grayscale 0.7 + 默认光标; 右上角红点与 main.css .pw-virtual-dot 同值), 点击只提示不播放。 */
+.ep-card.ep-card--virtual {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  cursor: default;
+}
+.ep-card-vdot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff453a;
+  box-shadow:
+    0 0 6px rgba(255, 69, 58, 0.65),
+    0 0 1px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ====================================================================
+   5. PRO popup
+   ==================================================================== */
+.popup.popup-pro {
+  bottom: 105px;
+  right: 110px;
+  width: 540px;
+}
+
+/* Z mark — sidebar .tab-z-mark silver metallic */
+.z-mark {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 1.15em;
+  line-height: 1;
+  background: linear-gradient(
+    135deg,
+    #fff 0%,
+    #d1d1d1 40%,
+    #fff 60%,
+    #9e9e9e 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-right: 3px;
+}
+.sec-label {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--white60);
+  margin-bottom: 10px;
+}
+
+/* video preset cards */
+.pro-video-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pro-vcard {
+  flex: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  border: 0.5px solid rgba(255, 255, 255, 0.06);
+  transition: all 0.28s var(--bounce);
+}
+.pro-vcard:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
+  transform: scale(1.03) translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.pro-vcard:active {
+  transform: scale(0.97);
+  transition: transform 0.06s var(--press);
+}
+.pro-vcard.active {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.08);
+}
+.pro-vcard.active:hover {
+  transform: scale(1.01);
+}
+.pro-vcard-top {
+  height: 40px;
+  position: relative;
+  overflow: hidden;
+}
+.pro-vcard-grad {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.5s var(--bounce);
+}
+.pro-vcard:hover .pro-vcard-grad {
+  transform: scale(1.08);
+}
+.pro-vcard-grad.g-off {
+  background: radial-gradient(
+    ellipse 100% 120% at 50% 80%,
+    rgba(60, 60, 60, 0.25) 0%,
+    transparent 70%
+  );
+}
+.pro-vcard-grad.g-enh {
+  background: linear-gradient(
+    to bottom,
+    rgba(245, 166, 35, 0.35) 0%,
+    rgba(245, 166, 35, 0.12) 50%,
+    transparent 100%
+  );
+}
+.pro-vcard-grad.g-hdr {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 122, 255, 0.32) 0%,
+    rgba(0, 122, 255, 0.1) 50%,
+    transparent 100%
+  );
+}
+.pro-vcard-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.04) 50%,
+    transparent 60%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 6s ease-in-out infinite;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+.popup.open .pro-vcard-shimmer {
+  animation-play-state: running;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+.pro-vcard-body {
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pro-vcard-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pro-vcard.active .pro-vcard-name {
+  color: rgba(0, 0, 0, 0.88);
+}
+.pro-vcard-desc {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.3);
+  line-height: 1.4;
+}
+.pro-vcard.active .pro-vcard-desc {
+  color: rgba(0, 0, 0, 0.45);
+}
+.pro-badge {
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #f5a623, #f7c948);
+  color: #1a1a2e;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.pro-vcard.active .pro-badge {
+  background: linear-gradient(135deg, #d4860a, #c89520);
+}
+.pro-vcard-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pro-vcard.active .pro-vcard-check {
+  opacity: 1;
+}
+.pro-vcard-check svg {
+  width: 11px;
+  height: 11px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+/* audio preset chips */
+.pro-audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.pro-achip {
+  min-width: 96px;
+  min-height: 46px;
+  border-radius: 10px;
+  border: 0.5px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 12px;
+  transition: all 0.24s var(--bounce);
+  position: relative;
+}
+/* [mega9req-20260621] R3b: Z音效卡加介绍(对齐 Z视效 name+desc 范式) */
+.pro-achip-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pro-achip-desc {
+  font-size: 9px;
+  font-weight: 500;
+  opacity: 0.5;
+  letter-spacing: -0.1px;
+  line-height: 1;
+}
+.pro-achip.active .pro-achip-desc {
+  opacity: 0.55;
+}
+.pro-achip:hover {
+  background: rgba(255, 255, 255, 0.11);
+  transform: scale(1.04);
+}
+.pro-achip:active {
+  transform: scale(0.92);
+  transition: transform 0.06s var(--press);
+}
+.pro-achip.active {
+  background: rgba(255, 255, 255, 0.9);
+  color: rgba(0, 0, 0, 0.88);
+  border-color: transparent;
+}
+.pro-achip.active:hover {
+  transform: scale(1.01);
+}
+.chip-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  font-size: 7px;
+  font-weight: 800;
+  padding: 1.5px 4px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #f5a623, #f7c948);
+  color: #1a1a2e;
+  line-height: 1.2;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.pro-achip.active .chip-badge {
+  background: linear-gradient(135deg, #d4860a, #c89520);
+}
+
+/* ============================================================================
+   [ovlref-20260902 用户拍板] 设置面板(#pSet) / 版本面板(#pVer) = 参考图(移动端画质选择器)同构皮
+   · 纯黑卡 + 深灰圆角行(白字) + 选中行白底黑字 + 行尾细勾 ✓; 标题白字。
+   · 字体族 = 客户端顶栏导航栈 var(--font-nav)(main.css .lib-nav-item 逐字同源, 方正粗圆) + font-synthesis:none 禁合成假粗;
+     字号/颜色按参考图量化: 以行高 H 为基准 — 字号 .33H / 圆角 .2H / 左右内距 .31H / 行距 .3H / ✓ .31H / 标题 ≈.34H·下距 .41H·缩进 .19H;
+     取 H=46px → 行字 15px / 圆角 10px / 内距 14px / 行距 14px / ✓ 15px / 标题 16px; 行底 #141414(参考图实测 rgb 20,20,20) / 页底 黑 / 选中 #fff+#000。
+   · 两面板已从 [ovlbg/ovlwhite-20260617] 浅玻璃翻白家族的各选择器列表剔除, 本块是其唯一材质定义(无后置覆盖)。
+     刻意不加 backdrop-filter: 透明覆盖窗 blur 采样不到 mpv 帧(见 ovlbg 注释), 徒增 GPU。
+   · 解码三档: .decode-chip 保留为 initDecodeModeChips 的类钩子(querySelectorAll 全量绑定 + 同步高亮), 视觉由 .ref-row 承担;
+     [ovlref-20260902] 原控制条 D 键(#bDecode)+ #pDecode 弹窗 + .decode-d-mark/.decode-pop-* 整链删除(设置面板已含解码模式, 用户拍板)。
+   ============================================================================ */
+.popup-set .popup-card,
+.popup-ver .popup-card {
+  background: rgba(0, 0, 0, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    0 18px 44px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #fff;
+  text-shadow: none;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+}
+/* 设置弹窗: left 由 positionSetPopup() 动态设置 = 精确居中于 bSet 正上方(右缘钳制); 252→280 容纳参考图行版式(与 positionSetPopup 的 pw 同值) */
+.popup.popup-set {
+  bottom: 110px;
+  left: 0;
+  width: 280px;
+}
+.popup.popup-set .popup-card,
+.popup-ver .popup-card {
+  padding: 16px 14px 14px;
+}
+.popup-set .popup-title,
+.popup-ver .popup-title {
+  color: #fff;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+  margin: 0 0 18px 9px;
+}
+/* 行: 深灰圆角卡 · 白字 · 左文右附件(参考图行规) */
+.ref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ref-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: #141414;
+  color: #fff;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    transform 0.18s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.ref-row:hover {
+  background: #1e1e1e;
+}
+.ref-row:active {
+  transform: scale(0.985);
+}
+.ref-row.active {
+  background: #fff;
+  color: #000;
+} /* 选中 = 白底黑字(源序后置压过 :hover 同特异性) */
+.ref-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 行尾 ✓: 仅选中行显示, 黑色细勾(SVG polyline 20 6 9 17 4 12 / stroke 2.6, 与画面比例面板 .fit-check 同路径) */
+.ref-check {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.ref-row.active .ref-check {
+  opacity: 1;
+}
+.ref-check svg {
+  width: 15px;
+  height: 15px;
+  color: #000;
+}
+/* 「解码模式」主行: 左标题 · 右当前档位(#setDecodeCur) + 展开 chevron(展开态翻转) */
+.ref-row-val {
+  flex-shrink: 0;
+  margin-left: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+.ref-row-chev {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-left: 6px;
+  color: rgba(255, 255, 255, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.22s var(--bounce),
+    color 0.16s ease;
+}
+.ref-row-chev svg {
+  width: 14px;
+  height: 14px;
+}
+.ref-row.expanded .ref-row-chev {
+  transform: rotate(180deg);
+  color: rgba(255, 255, 255, 0.8);
+}
+/* 向下展开容器: grid 0fr↔1fr 真实内容高度动画(无 max-height 魔数); .no-anim 仅供打开面板前无动画复位折叠态 */
+.ref-sub {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  transition:
+    grid-template-rows 0.26s var(--ease),
+    margin-top 0.26s var(--ease);
+}
+.ref-sub.open {
+  grid-template-rows: 1fr;
+  margin-top: 14px;
+}
+.ref-sub.no-anim {
+  transition: none;
+}
+.ref-sub-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.ref-note {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.42);
+  line-height: 1.55;
+  margin-top: 12px;
+  padding: 0 4px;
+}
+/* [fsback-20260905] 设置面板多组行间距(与 .ref-list gap 同值); 迁入的 .fit-group 在设置卡内不再叠加弹窗级玻璃边框 */
+.popup-set .ref-group + .ref-group {
+  margin-top: 14px;
+}
+.popup-set .fit-group {
+  box-shadow: none;
+} /* 迁入后处于 .ref-sub-inner(overflow:hidden)内, 弹窗级外投影只会被裁成底边暗带 */
+/* 版本面板条目(.ver-card 类名与子结构为 test-mountver-contract T7 合同锚, 仅换皮): 正文列(主行 分辨率 + 画质徽标 / 次行 编码·位深·帧率·体积 /
+   尾行 版本名) + 行尾 ✓ 列(仅当前版本, 整卡垂直居中); 当前版本 = 白底黑字, 徽标/次行随之翻墨。 */
+#verList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ver-card {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: #141414;
+  color: #fff;
+  cursor: pointer;
+  position: relative;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    transform 0.18s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.ver-card:hover {
+  background: #1e1e1e;
+}
+.ver-card:active {
+  transform: scale(0.985);
+}
+.ver-card.active {
+  background: #fff;
+  color: #000;
+}
+.ver-card-empty {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.ver-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ver-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+.ver-res {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.ver-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f5b942;
+  padding: 2px 6px;
+  background: rgba(245, 185, 66, 0.18);
+  border-radius: 4px;
+  letter-spacing: 0.3px;
+}
+.ver-hdr.sdr {
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+}
+.ver-card.active .ver-hdr {
+  color: #a16207;
+  background: rgba(251, 191, 36, 0.22);
+}
+.ver-card.active .ver-hdr.sdr {
+  color: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.08);
+}
+/* 杜比视界官方字标: 粗 Dolby + 细 Vision 依赖双字重, 方正粗圆单字重无法表达 → 字标独用系统栈(同 PRO 面板 .z-mark 品牌例外) */
+.ver-dv {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: inherit;
+  font-family: var(--font);
+}
+.ver-dv svg {
+  height: 12px;
+  width: auto;
+  margin-right: 5px;
+}
+.ver-dv-a {
+  font-weight: 700;
+  margin-right: 3px;
+}
+.ver-dv-b {
+  font-weight: 300;
+}
+.ver-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+}
+.ver-sep {
+  opacity: 0.4;
+}
+.ver-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ver-card.active .ver-meta,
+.ver-card.active .ver-name {
+  color: rgba(0, 0, 0, 0.55);
+}
+.ver-check {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+}
+.ver-check svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ============== DV/HDR 按钮（批次 5 新增） ============== */
+/* 位置：音量按钮右侧；图标：dolby-vision-two-lines.svg；右上角 PRO 徽章（复用 .chip-badge） */
+.btn-dv {
+  position: relative;
+  width: auto;
+  min-width: 40px;
+  padding: 0 10px;
+  gap: 4px;
+}
+.btn-dv svg {
+  height: 22px;
+  width: auto;
+  max-width: 60px;
+  opacity: 0.9;
+  transition:
+    filter 0.25s ease,
+    color 0.25s ease;
+}
+/* 特异性修正:.btn.icon-only svg (0,2,1) 会压制 .btn-dv svg (0,1,1),
+   用复合选择器 .btn.icon-only.btn-dv (0,3,1) 强制生效 */
+.btn.icon-only.btn-dv {
+  width: auto;
+  min-width: 40px;
+}
+.btn.icon-only.btn-dv svg {
+  width: auto;
+  max-width: 40px;
+  height: 15px;
+}
+/* Pro 激活态:iOS 白光风 — 纯白 logo,零背景,零发光,hover 完全不变 */
+.btn.lit.btn-dv {
+  background: transparent;
+}
+.btn.lit.btn-dv svg {
+  opacity: 1;
+  color: #ffffff;
+  filter: none;
+}
+.btn.lit.btn-dv:hover {
+  background: transparent;
+}
+.btn.lit.btn-dv:hover svg {
+  color: #ffffff;
+  filter: none;
+}
+.btn-dv.pro-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+.btn-dv.pro-locked:hover {
+  opacity: 0.55;
+  transform: none;
+  background: transparent;
+}
+.btn.lit.btn-dv .chip-badge {
+  background: linear-gradient(135deg, #d4860a, #c89520);
+}
+/* DV 按钮作用域内:PRO 徽章缩小,不影响全局 .chip-badge(PRO 面板其他处仍用 7px/1.5px 4px) */
+.btn-dv .chip-badge {
+  font-size: 6px;
+  padding: 1px 3px;
+}
+
+/* ============== 高级输出行 ============== */
+.audio-exclusive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 2px 2px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+  /* 方案 A:溶解式融合 — 去独立卡片(无 background / border / border-radius),用细分隔线归属到音效 section */
+}
+.audio-exclusive-label {
+  flex: 1;
+  min-width: 0;
+}
+.audio-exclusive-name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.audio-exclusive-name .chip-badge {
+  position: relative;
+  top: -1px;
+  right: auto;
+  margin-left: 6px;
+}
+.audio-exclusive-desc {
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10.5px;
+  font-weight: 500;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  transition: background 0.2s ease;
+}
+.toggle-slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  top: 2px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.toggle-switch input:checked + .toggle-slider {
+  background: linear-gradient(135deg, #f5a623, #f7c948);
+}
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(16px);
+}
+.toggle-switch.pro-locked {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(0.6);
+  cursor: default;
+}
+.anime4k-row {
+  min-height: 48px;
+}
+.anime4k-status {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.14);
+  color: rgba(60, 60, 67, 0.62);
+  font-size: 8px;
+  font-weight: 750;
+  line-height: 1.45;
+  letter-spacing: 0.15px;
+  white-space: nowrap;
+}
+.anime4k-status[data-state="active"] {
+  background: rgba(52, 199, 89, 0.17);
+  color: #16743a;
+}
+.anime4k-status[data-state="verifying"] {
+  background: rgba(0, 122, 255, 0.14);
+  color: #075ea8;
+}
+.anime4k-status[data-state="paused"] {
+  background: rgba(255, 159, 10, 0.18);
+  color: #8a5300;
+}
+.anime4k-status[data-state="error"] {
+  background: rgba(255, 59, 48, 0.15);
+  color: #b42318;
+}
+.anime4k-row.is-busy .toggle-switch {
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* [dvicc-20260617] 杜比视界/HDR 内容锁: 与 Pro 锁同款锁定视觉, 单独类以便与 Pro 锁叠加/独立解除(仅作用于 ICC 开关) */
+.toggle-switch.content-locked {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(0.6);
+  cursor: not-allowed;
+}
+.audio-output-section {
+  margin-top: 10px;
+  padding: 10px 2px 12px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+.audio-output-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+.audio-mode-btn {
+  min-width: 0;
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.72);
+  padding: 8px 5px;
+  font: 600 10.5px/1.2 var(--font-nav);
+  font-synthesis: none;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.audio-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+.audio-mode-btn.active {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  color: #1c1c1e;
+}
+.audio-mode-btn.pro-locked {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.audio-mode-pro {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #f5a623, #f7c948);
+  color: #1a1a2e;
+  font-size: 6px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+.audio-passthrough-fields {
+  margin-top: 9px;
+  padding: 9px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+.audio-passthrough-fields[hidden] {
+  display: none;
+}
+.audio-field-label {
+  display: block;
+  margin: 0 0 5px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 9.5px;
+  font-weight: 650;
+}
+.audio-device-combobox {
+  position: relative;
+  width: 100%;
+}
+.audio-device-trigger {
+  width: 100%;
+  min-height: 30px;
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(18, 18, 20, 0.92);
+  color: rgba(255, 255, 255, 0.9);
+  padding: 0 9px 0 10px;
+  font: 500 10px/1.2 var(--font-nav);
+  font-synthesis: none;
+  outline: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.audio-device-trigger:hover:not(:disabled) {
+  background: rgba(28, 28, 30, 0.96);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.audio-device-trigger:focus-visible {
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.13);
+}
+.audio-device-trigger:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.audio-device-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audio-device-chevron {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  transition: transform 0.2s var(--ease);
+}
+.audio-device-trigger[aria-expanded="true"] .audio-device-chevron {
+  transform: rotate(180deg);
+}
+.audio-device-listbox {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(24, 24, 27, 0.97);
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  scrollbar-width: none;
+}
+.audio-device-listbox[hidden] {
+  display: none;
+}
+.audio-device-listbox::-webkit-scrollbar {
+  display: none;
+}
+.audio-device-option {
+  min-height: 28px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.audio-device-option.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.audio-device-option[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1c1e;
+}
+.audio-device-option.is-empty {
+  color: rgba(255, 255, 255, 0.42);
+  cursor: default;
+}
+.audio-codec-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+.audio-codec-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 3px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 8.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.audio-codec-option input {
+  margin: 0;
+  accent-color: #f5a623;
+}
+.audio-output-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 9px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.audio-output-confirm input {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  margin: 0;
+  accent-color: #f5a623;
+}
+.audio-output-confirm span {
+  display: block;
+}
+.audio-output-warning {
+  margin-top: 6px;
+  color: #f5b942;
+  font-size: 8.8px;
+  line-height: 1.4;
+}
+.audio-output-save {
+  width: 100%;
+  margin-top: 9px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: #fff;
+  color: #1c1c1e;
+  font: 700 10.5px/1 var(--font-nav);
+  font-synthesis: none;
+  cursor: pointer;
+}
+.audio-output-save:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* — PRO locked state: non-PRO users cannot interact with PRO presets — */
+.pro-vcard.pro-locked {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(0.6);
+  cursor: default;
+}
+.pro-vcard.pro-locked .pro-vcard-name,
+.pro-vcard.pro-locked .pro-vcard-desc {
+  color: rgba(255, 255, 255, 0.25);
+}
+.pro-achip.pro-locked {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(0.6);
+  cursor: default;
+}
+
+/* ====================================================================
+   6. Fit-mode rows — macOS Settings grouped list style
+   [fsback-20260905 用户拍板] 原独立弹窗 .popup.popup-fit 已删除, 三行 .fit-row 迁入设置面板 #setFitSub 内, 本组样式原样沿用
+   ==================================================================== */
+
+.fit-group {
+  background: rgba(11, 11, 11, 0.96);
+  /* backdrop-filter removed: fixes GPU compositor texture invalidation in transparent BrowserWindow on Z-order change */
+  border-radius: 14px;
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.5),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.fit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font);
+  transition: background 0.12s;
+  position: relative;
+}
+.fit-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.fit-row:active {
+  background: rgba(255, 255, 255, 0.03);
+}
+.fit-row + .fit-row {
+  border-top: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+/* — mini visual icon showing aspect behavior — */
+.fit-icon {
+  width: 32px;
+  height: 22px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.03);
+}
+.fit-icon-inner {
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: all 0.25s var(--bounce);
+}
+/* contain: smaller rect centered inside */
+.fit-row[data-fit="contain"] .fit-icon-inner {
+  width: 18px;
+  height: 12px;
+}
+/* stretch: fills the entire icon */
+.fit-row[data-fit="stretch"] .fit-icon-inner {
+  width: 28px;
+  height: 18px;
+  border-radius: 2.5px;
+}
+/* cover: overflows the icon vertically */
+.fit-row[data-fit="cover"] .fit-icon-inner {
+  width: 28px;
+  height: 24px;
+  border-radius: 2.5px;
+}
+.fit-icon {
+  overflow: hidden;
+}
+
+/* active row icon gets brighter */
+.fit-row.active .fit-icon {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.fit-row.active .fit-icon-inner {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.fit-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.fit-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+}
+.fit-desc {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--white30);
+}
+
+/* — checkmark on active row (SF Symbols style) — */
+.fit-check {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.fit-row.active .fit-check {
+  opacity: 1;
+}
+.fit-check svg {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+}
+
+/* ====================================================================
+   7. Danmaku settings popup — reference Apple TV / iOS style
+   ==================================================================== */
+.popup.popup-dm {
+  bottom: 120px;
+  right: 220px;
+  width: 300px;
+}
+
+.dm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.dm-match-info {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  margin: -12px 0 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 0;
+  transition: opacity 0.3s ease;
+}
+/* [dmcount 20260813] 弹幕数量徽标 — 作为"弹幕"标题的同级 flex 项挂在 .popup-title 内。
+   .popup-title 本身已是 display:flex; align-items:center; gap:8px(见 747 行), 故横向留白由 gap 提供,
+   本体不设任何 margin → 标题基线与 margin-bottom 逐字节不变。
+   显隐: 无已应用弹幕时 display:none 完全不占位, 标题回到改动前原样。
+   共存校验(面板宽 300, 见 .popup.popup-dm): 标题左起约 16px, "弹幕"约 40px + gap 8 → 徽标左缘约 64px;
+   右上角 搜索键(.popup-dm .sub-search-fab, right:54 宽 30)左缘约 216px、刷新键(.dm-refresh-fab, right:12 宽 34)左缘约 254px
+   → 徽标右缘约 114px, 与最近的搜索键仍有约 100px 间距, 绝不相撞([ovlpanel-20260903] 复核)。
+   字号/字重/字距全部显式复位, 不继承标题的 19px/800/-.3px。 */
+.dm-count-badge {
+  display: none;
+  flex: 0 0 auto;
+  height: 19px;
+  line-height: 19px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+.dm-count-badge.show {
+  display: block;
+}
+/* [dmrefresh-20260617] 刷新弹幕浮动键 — 弹幕面板右上角, 复刻主窗详情页"刷新资源"键
+   (Hero 收藏键同款玻璃圆钮 + 四波形条 + bounce 动画); 仅开启应用弹幕后(syncDm 按 S.dmOn)显示。 */
+/* [ovlpanel-20260903 用户拍板] 弹幕面板"弹幕"标题及以下整体下移: 顶内距 12 → 20(与左右 20 等距);
+   右上角两键(刷新 / 搜索)随标题重锚 —— 标题行盒中心 = 20 + 21.3/2 ≈ 30.7px(实测行盒 21.3, line-height:normal), 刷新键 34 高 → top 14。 */
+.popup-dm .popup-card {
+  position: relative;
+  padding-top: 20px;
+}
+/* [ovlpanel-20260903 用户拍板] 刷新键去底去边: 玻璃圆底 / 描边 / 模糊 / 投影全部退役, 只留四波形条本体;
+   颜色 = "弹幕"标题字色 —— 波形条走 currentColor, 本键 color 与 .popup-title 同源(翻白皮见下方 [ovlwhite] 段置 #1c1c1e);
+   34×34 命中区、bounce 动画(.loading)与 syncDm 显隐机制零动。 */
+.dm-refresh-fab {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  z-index: 6;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    transform 0.1s ease;
+}
+.dm-refresh-fab:hover {
+  opacity: 0.72;
+}
+.dm-refresh-fab:active {
+  transform: scale(0.9);
+}
+.dm-refresh-fab.loading {
+  pointer-events: none;
+  opacity: 0.9;
+}
+.dm-refresh-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  height: 16px;
+  pointer-events: none;
+}
+.dm-refresh-wave .dm-refresh-bar {
+  width: 3px;
+  background: currentColor;
+  border-radius: 2px;
+  transition: height 0.18s ease;
+}
+.dm-refresh-wave .dm-refresh-bar:nth-child(1) {
+  height: 7px;
+}
+.dm-refresh-wave .dm-refresh-bar:nth-child(2) {
+  height: 13px;
+}
+.dm-refresh-wave .dm-refresh-bar:nth-child(3) {
+  height: 9px;
+}
+.dm-refresh-wave .dm-refresh-bar:nth-child(4) {
+  height: 5px;
+}
+.dm-refresh-fab.loading .dm-refresh-bar {
+  animation: dmRefreshBounce 0.6s ease-in-out infinite;
+}
+.dm-refresh-fab.loading .dm-refresh-bar:nth-child(1) {
+  animation-delay: 0s;
+}
+.dm-refresh-fab.loading .dm-refresh-bar:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.dm-refresh-fab.loading .dm-refresh-bar:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.dm-refresh-fab.loading .dm-refresh-bar:nth-child(4) {
+  animation-delay: 0.3s;
+}
+@keyframes dmRefreshBounce {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.8);
+  }
+}
+.dm-match-info:empty {
+  display: none;
+}
+
+/* ★★★ 弹幕搜索视图（pDm内嵌，替换设置内容） ★★★ */
+.dm-settings-view {
+  display: block;
+}
+.dm-search-view {
+  display: none;
+  flex-direction: column;
+  max-height: 380px;
+  width: 100%;
+}
+.popup-dm.dm-searching .dm-settings-view {
+  display: none;
+}
+.popup-dm.dm-searching .dm-search-view {
+  display: flex;
+}
+.dm-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+  width: 100%;
+}
+.dm-search-back {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color 0.2s ease;
+  padding: 0;
+}
+.dm-search-back:hover {
+  color: rgba(255, 255, 255, 0.95);
+}
+.dm-search-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(120, 120, 128, 0.2);
+  border-radius: 10px;
+  padding: 0 4px 0 10px;
+  height: 34px;
+}
+.dm-search-input {
+  flex: 1;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+  min-width: 0;
+}
+.dm-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+.dm-search-confirm {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.5);
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+  padding: 0;
+}
+.dm-search-confirm:hover {
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.08);
+}
+.dm-search-confirm:active {
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.12);
+}
+.dm-search-results {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.dm-search-results::-webkit-scrollbar {
+  width: 4px;
+}
+.dm-search-results::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+.dm-search-empty {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 12px;
+  padding: 24px 0;
+}
+.dm-search-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.dm-search-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.dm-search-item-title {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 2px;
+}
+.dm-search-item-type {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+}
+.dm-search-episodes {
+  padding: 4px 0 4px 12px;
+}
+.dm-search-ep {
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  transition: background 0.15s ease;
+}
+.dm-search-ep:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+}
+.dm-search-ep.loading {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.dm-search-ep-active {
+  color: var(--green);
+  font-weight: 600;
+}
+.dm-search-spinner {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+}
+.dm-search-spinner::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: rgba(255, 255, 255, 0.6);
+  animation: dmSpin 0.6s linear infinite;
+}
+@keyframes dmSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* [providerreg-20260613] 弹幕搜索结果"供应商源目录"父级 (三级: 供应商→番剧→集) */
+.dm-provider-group {
+  margin-bottom: 4px;
+}
+.dm-provider-group + .dm-provider-group {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 4px;
+}
+.dm-provider-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 6px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dm-provider-header:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.dm-provider-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-provider-count {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+}
+.dm-provider-chevron {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.3);
+  display: flex;
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+.dm-provider-header.dm-provider-collapsed .dm-provider-chevron {
+  transform: rotate(-90deg);
+}
+
+/* 音波跳动动画（iOS风格）: waveJump 由弹幕加载指示 .dm-loader 使用。
+   旧列表行刷新键家族(.dm-refresh-btn / .dm-header-actions / .dm-wave-icon)已随 [dmrefresh-20260617] 退役, 其死规则于 [ovlpanel-20260903] 清除。 */
+@keyframes waveJump {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.35);
+  }
+}
+
+/* 弹幕加载指示器（开关触发加载时显示，成功/失败后消失） */
+.dm-loader {
+  display: none;
+  width: 36px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+}
+.dm-loader.active {
+  display: flex;
+}
+.dm-loader-icon .wave-bar {
+  fill: rgba(255, 255, 255, 0.95);
+  transform-origin: center bottom;
+}
+.dm-loader.active .ld1 {
+  animation: waveJump 0.8s ease-in-out infinite;
+}
+.dm-loader.active .ld2 {
+  animation: waveJump 0.8s ease-in-out 0.1s infinite;
+}
+.dm-loader.active .ld3 {
+  animation: waveJump 0.8s ease-in-out 0.2s infinite;
+}
+.dm-loader.active .ld4 {
+  animation: waveJump 0.8s ease-in-out 0.3s infinite;
+}
+
+/* ★★★ 弹幕面板层级菜单（与字幕面板一致的 sub-panel 架构） ★★★ */
+.dm-panel-container {
+  position: relative;
+  overflow: hidden;
+  min-height: 265px;
+}
+.dm-panel {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
+}
+.dm-panel-settings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dm-panel-settings::-webkit-scrollbar {
+  display: none;
+}
+.dm-panel-container.show-dm-settings .dm-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.dm-panel-container.show-dm-settings .dm-panel-settings {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.dm-panel-main .dm-match-info {
+  margin: 7px 0 6px 2px;
+  padding-right: 8px;
+} /* [mega9req-20260621] R9: 下移到刷新键(top:14/34高, [ovlpanel-20260903] 随标题重锚)下方 → 不再被遮盖且可用近满宽显示更长匹配信息; hover 走 title 显示完整(见 dmMatchInfo MutationObserver) */
+
+/* iOS native-quality toggle (larger, reference style) */
+.toggle {
+  width: 50px;
+  height: 30px;
+  border-radius: 15px;
+  border: none;
+  padding: 0;
+  background: rgba(120, 120, 128, 0.32);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.3s ease;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+.toggle.on {
+  background: var(--green);
+}
+.toggle-knob {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 1px 1px rgba(0, 0, 0, 0.16),
+    0 3px 1px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s var(--bounce);
+  pointer-events: none;
+}
+.toggle.on .toggle-knob {
+  transform: translateX(20px);
+}
+
+/* Segmented control (iOS native) */
+/* Apple-style range slider (larger track + thumb) */
+.dm-slider-wrap {
+  margin-bottom: 16px;
+}
+.dm-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 8px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.dm-slider-head span:last-child {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.apple-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+.apple-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.apple-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+.apple-slider::-webkit-slider-thumb:active {
+  transform: scale(0.9);
+}
+
+/* ====================================================================
+   7.5 Subtitle settings popup — iOS hierarchical menu
+   ==================================================================== */
+.popup.popup-sub {
+  bottom: 120px;
+  right: 180px;
+  width: 260px;
+}
+.popup.popup-aud {
+  bottom: 120px;
+  right: 180px;
+  width: 240px;
+}
+.popup.popup-ver {
+  bottom: 120px;
+  width: 320px;
+} /* [verswitch-20260901] left 由 positionVerPopup 动态设置(锚定 bVer 居中 + 边缘钳制) [verui-20260902] 300→320 容纳卡片布局 */
+/* [R10] 倍速面板(向上弹出, 居中于 #bSpeed 上方; left 由 JS 动态设置以居中, 故此处不设 left/right) */
+.popup.popup-speed {
+  bottom: 92px;
+  width: 104px;
+}
+.popup-speed .popup-card {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.speed-opt {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  margin: 0;
+  background: none;
+  border: none;
+  color: rgba(
+    0,
+    0,
+    0,
+    0.82
+  ); /* [R9 20260621] 面板改弹幕浅玻璃底 → 选项文字翻深色(原白字在浅底不可见) */
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: center;
+  border-radius: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s ease;
+}
+.speed-opt:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.speed-opt.active {
+  background: rgba(0, 0, 0, 0.1);
+  color: #000;
+  font-weight: 700;
+}
+/* [mpvbatch-req5] 快进/快退秒数选项: 逐字克隆 .speed-opt, 展开布局/样式与倍速面板完全一致 */
+.seek-opt {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  margin: 0;
+  background: none;
+  border: none;
+  color: rgba(0, 0, 0, 0.82); /* [R9 20260621] 同 .speed-opt: 浅玻璃底翻深字 */
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: center;
+  border-radius: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s ease;
+}
+.seek-opt:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.seek-opt.active {
+  background: rgba(0, 0, 0, 0.1);
+  color: #000;
+  font-weight: 700;
+}
+.sub-panel-container {
+  position: relative;
+  overflow: hidden;
+  min-height: 265px;
+}
+.sub-panel {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
+}
+.sub-panel-main {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.sub-panel-main::-webkit-scrollbar {
+  width: 3px;
+}
+.sub-panel-main::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
+.sub-panel-main::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sub-panel-settings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 20px 20px 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sub-panel-settings::-webkit-scrollbar {
+  display: none;
+}
+.sub-panel-container.show-settings .sub-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.sub-panel-container.show-settings .sub-panel-settings {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.sub-panel-tracks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 20px 20px 12px;
+  overflow-y: auto;
+}
+.sub-panel-container.show-tracks .sub-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.sub-panel-container.show-tracks .sub-panel-tracks {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.sub-panel-search {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 20px 20px 12px;
+  overflow-y: auto;
+}
+.sub-panel-container.show-search .sub-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.sub-panel-container.show-search .sub-panel-search {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+/* [dualsub-20260712] 副字幕(双语)子面板: 与 tracks/search 完全同款的滑入切换 */
+.sub-panel-secondary {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 20px 20px 12px;
+  overflow-y: auto;
+}
+.sub-panel-container.show-secondary .sub-panel-main {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.sub-panel-container.show-secondary .sub-panel-secondary {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.sub-sec-hint {
+  font-size: 11px;
+  color: rgba(60, 60, 67, 0.45);
+  padding: 10px 2px 4px;
+  line-height: 1.5;
+}
+/* [dualsub-20260712 → 3req-R3 20260712 用户拍板改版] 主/副"角色角标": 角标严格跟随轨道当前实际角色, 且在
+   字幕列表(主)与副字幕（双语）两个列表中联动一致显示 —— 当前主字幕轨="主"(iOS 蓝, 与 ✓ 同色系)、当前副字幕
+   轨="副"(香槟金); 非角色轨不再渲染任何常驻灰色"副"chip(原每行常驻"副"= 主副混淆误导的根源, 已废除)。 */
+.sub-role-chip {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-size: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.sub-role-chip.role-main {
+  background: var(--blue);
+  color: #fff;
+}
+.sub-role-chip.role-sec {
+  background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 100%);
+  color: #3a2e08;
+  cursor: pointer;
+}
+.sub-panel-tracks::-webkit-scrollbar,
+.sub-panel-search::-webkit-scrollbar,
+.sub-panel-secondary::-webkit-scrollbar {
+  width: 3px;
+}
+.sub-panel-tracks::-webkit-scrollbar-thumb,
+.sub-panel-search::-webkit-scrollbar-thumb,
+.sub-panel-secondary::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
+.sub-panel-tracks::-webkit-scrollbar-track,
+.sub-panel-search::-webkit-scrollbar-track,
+.sub-panel-secondary::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sub-search-status {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+  padding: 16px 0;
+}
+.sub-search-status.error {
+  color: #ff6b6b;
+}
+/* [ovlpanel-20260903 用户拍板] 字幕面板"字幕"标题及以下整体下移: 卡顶内距 12 → 20(与左右 20 等距); 四个绝对定位子面板
+   (top:0 锚在内距盒顶缘)各自顶内距同步 12 → 20, 主面板与子面板首行同高。 */
+.popup-sub .popup-card {
+  padding-top: 20px;
+}
+/* [ovlwhite-20260617] 字幕搜索入口放大镜按钮(浮于 .sub-panel-container 右上角; 主菜单+显示设置显示, 列表/搜索子面板隐藏; 底色对齐翻白后面板控件填充)
+   [ovlpanel-20260903 用户拍板] top 13 → 16: 与"字幕"标题上下同轴 —— 标题行盒中心 = 20 + 21.3/2 ≈ 30.7px(实测), 30 高圆键 → 16 + 15 = 31。
+   本键亦被弹幕面板逐字复用为"搜索弹幕"入口(#dmSearchBtn), 弹幕面板内的落位见下方 .popup-dm .sub-search-fab。 */
+.sub-search-fab {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 6;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(120, 120, 128, 0.16);
+  color: #1c1c1e;
+  border: none;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+}
+.sub-search-fab:hover {
+  background: rgba(120, 120, 128, 0.26);
+}
+.sub-search-fab:active {
+  transform: scale(0.92);
+}
+.sub-panel-container.show-tracks .sub-search-fab,
+.sub-panel-container.show-search .sub-search-fab,
+.sub-panel-container.show-secondary .sub-search-fab {
+  display: none;
+}
+/* [ovlpanel-20260903 用户拍板] 弹幕面板"搜索弹幕"入口 = 字幕面板放大镜同款(样式逐字共用, 仅落位不同): 置于刷新键左侧 —— right = 12 + 34 + 8;
+   顶边 16 与刷新键(top 14 / 34 高)同轴; 搜索视图(.dm-searching)打开时隐藏, 与字幕面板"进入搜索子面板即隐藏"同一纪律。 */
+/* [ovlsearchui-20260903 用户拍板] 让位规则: 弹幕未开启(刷新键 display:none)时搜索键坐在刷新键的位置 —— right 14 = 12 + (34 − 30) / 2, 两键圆心同点;
+   开启后 .dm-on(由 syncDm 与刷新键显隐同一汇聚点写入)左移到刷新键左侧 right 54 = 12 + 34 + 8。不加过渡, 与刷新键的瞬时显隐一致。 */
+.popup-dm .sub-search-fab {
+  right: 14px;
+}
+.popup-dm.dm-on .sub-search-fab {
+  right: 54px;
+}
+.popup-dm.dm-searching .sub-search-fab {
+  display: none;
+}
+
+/* 菜单项 */
+.sub-menu-section {
+}
+.sub-menu-item {
+  display: flex;
+  align-items: center;
+  padding: 9px 2px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+}
+.sub-menu-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.sub-menu-item:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+.sub-menu-check {
+  width: 20px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--blue);
+  text-align: center;
+}
+/* [ovlalign-20260902 用户拍板] 字幕主面板"关闭字幕"行: ✓ 从行首列改为行尾附件位(iOS 附件语义), 文字左缘与"字幕列表/副字幕/显示设置"导航行完全同线 */
+#subMenuOff {
+  position: relative;
+}
+#subMenuOff .sub-menu-check {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+}
+.sub-menu-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* [auditfix-20260617] 字体加粗仅限弹幕/字幕面板; 音频面板共用 .sub-menu-text(静音音频 + 音轨列表)→ 复原默认, 不外溢 */
+.popup-aud .sub-menu-text {
+  font-size: 13px;
+  font-weight: 500;
+}
+/* [disclang-20260926 用户拍板] 三个轨道列表的行文本改两行: 首行语言 / 标题, 次行编码细节, 各自省略号(原单行拼接在
+   240/260px 面板里被截成"轨道 1 · truehd · 8ch · 4…")。.sub-menu-text 与章节 / 导航 / 原盘标题行共用 → 只按列表容器限定作用域。 */
+#subTrackList .sub-menu-text,
+#secTrackList .sub-menu-text,
+#audTrackList .sub-menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#subTrackList .trk-main,
+#secTrackList .trk-main,
+#audTrackList .trk-main,
+#subTrackList .trk-meta,
+#secTrackList .trk-meta,
+#audTrackList .trk-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#subTrackList .trk-meta,
+#secTrackList .trk-meta,
+#audTrackList .trk-meta {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.6;
+  margin-top: 2px;
+}
+/* [ovlref-20260902] 版本面板条目(.ver-card 族)版式已迁至前方 [ovlref-20260902] 专属块(与设置面板同参考图纯黑材质); 原 verui-20260902 浅玻璃翻深版式与 .popup-ver .sub-menu-text 空态字重规则一并撤除 */
+.sub-menu-arrow {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+.sub-menu-nav {
+  justify-content: space-between;
+}
+.sub-menu-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+/* 返回按钮 */
+.sub-panel-back {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  padding: 2px 0 4px;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 700;
+  transition: opacity 0.15s ease;
+}
+.sub-panel-back:hover {
+  opacity: 0.7;
+}
+.sub-back-arrow {
+  font-size: 18px;
+  line-height: 1;
+  transform: translateY(-2px);
+} /* [mega9req-20260621] R5: ‹ 偏下→上移对齐字样中心线 */
+.sub-back-text {
+}
+
+/* 保留原有 sub-row/slider/color/font 样式 */
+.sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+.sub-row:last-child {
+  border-bottom: none;
+}
+.sub-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  min-width: 60px;
+}
+.sub-slider-wrap {
+  flex: 1;
+  margin-left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sub-slider-wrap .apple-slider {
+  flex: 1;
+}
+.sub-slider-val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font);
+  letter-spacing: -0.2px;
+} /* [batch9-20260620] 数值字去等宽(--mono)换 iOS 系统字(--font)加粗饱满圆滑; 13→13.5(≤标签14); 颜色不变 */
+/* [fix4batch-20260615] 字幕延迟 数值+加减步进器(替代 range 滑块) */
+.sub-delay-stepper {
+  flex: 1;
+  margin-left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.sub-delay-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sub-delay-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.sub-delay-btn:active {
+  transform: scale(0.9);
+  background: rgba(255, 255, 255, 0.18);
+}
+.sub-delay-input {
+  width: 52px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.2px;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+  padding: 0;
+}
+.sub-delay-input:focus {
+  border-color: var(--blue);
+  background: rgba(255, 255, 255, 0.08);
+}
+.sub-delay-unit {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--font);
+  letter-spacing: -0.2px;
+} /* [mega9req-20260621] R5: 字幕延迟单位 s 对齐大小数值 iOS 加粗饱满 */
+.sub-color-row {
+  display: flex;
+  gap: 8px;
+  margin-left: 12px;
+}
+.sub-color-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition:
+    border-color 0.2s ease,
+    transform 0.15s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.sub-color-dot:hover {
+  transform: scale(1.15);
+}
+.sub-color-dot.active {
+  border-color: var(--blue);
+}
+.sub-font-btn {
+  flex: 1;
+  margin-left: 12px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub-font-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.sub-font-btn .sub-font-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub-font-btn .sub-font-arrow {
+  font-size: 10px;
+  opacity: 0.4;
+  flex-shrink: 0;
+  margin-left: 6px;
+}
+.sub-font-reset {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+.sub-font-reset:hover {
+  background: rgba(255, 59, 48, 0.15);
+  border-color: rgba(255, 59, 48, 0.3);
+  color: #ff3b30;
+}
+/* [subautobg-20260613] 字幕背景自适应开关:绿色激活(覆盖默认金色,特异性 0,4,1 > 基础 0,3,1);ON 时5色点置灰互斥;提示文字 */
+.sub-autobg-row .toggle-switch input:checked + .toggle-slider {
+  background: var(--green);
+}
+.sub-color-dot.sub-autobg-disabled {
+  opacity: 0.3;
+  pointer-events: none;
+  cursor: default;
+}
+.sub-autobg-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+/* [subassorig-20260908] 原版样式开关行复用 .sub-autobg-row 的布局/绿色激活/提示文案; ON 时对 ASS 不再生效的四行(大小/颜色/背景自适应/字体)降透明提示——不禁用, 它们对 SRT 等文本字幕仍有效 */
+.sub-panel-settings.sub-assorig-on .sub-assorig-inert {
+  opacity: 0.45;
+}
+/* [dmhotkeys-20260908] 同步行快捷键提示(字幕「同步」/ 弹幕「同步偏移」): 紧贴所在行下方, 行分隔线移交给提示行(行本体去线);
+   键位文案由 _kopRefreshHotkeyHints 按 Rust 真源 mpvHotkeysV1 回填, 取不到时留空 → :empty 自动隐藏、行分隔线复位 */
+.sub-row.has-hotkey-hint {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+.sub-hotkey-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  line-height: 1.4;
+  padding: 0 0 10px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+.sub-hotkey-hint:empty {
+  display: none;
+}
+
+/* ====================================================================
+   8. Info popup — Apple TV style compact horizontal layout
+   ==================================================================== */
+.popup.popup-info {
+  top: 56px;
+  right: 32px;
+  width: auto;
+  max-width: 520px;
+}
+.popup-info .popup-card {
+  padding: 12px 16px;
+}
+.popup-info .popup-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--white60);
+  display: block;
+  margin-bottom: 8px;
+}
+
+.info-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.info-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.info-label {
+  font-size: 11px;
+  color: var(--white60);
+  font-weight: 500;
+}
+.info-value {
+  font-size: 11px;
+  color: var(--white);
+  font-weight: 600;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ====================================================================
+   9. Topbar window controls — Scheme C: Breathing Glow
+   ==================================================================== */
+.topbar-wrap {
+  position: fixed;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 20;
+  padding: 14px 14px 0 0;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: all 0.5s var(--ease);
+  visibility: hidden;
+}
+body.controls-visible .topbar-wrap,
+.preview-mode .topbar-wrap {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+/* [D2·无源态 2026-06-12] mpv 空闲/未首帧(loadfile 失败、坏源、加载中)期间 topbar(含 ✕)常显:
+   原 _mpvReady 首帧门控使无源 mpv 的覆盖层控件永不可见 → ✕ 无法点击、空闲拖拽窗只能任务栏强杀。
+   仅放行 topbar; 中央播控/进度条仍由首帧门控管(防黑屏上画播控的原语义不变)。 */
+body.mpv-nosource .topbar-wrap {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+/* [模式E根治·E1-UI 20260707] 缓冲中指示改造: 整屏正中央的 iOS 简约白波形图标(复刻放映厅「继续观看」刷新键的设计语言、按整屏居中场景等比放大
+   #libContinueRefresh 的 4 条 .wave-bar + wave-bounce, main.css:16652-16701), 仅图标本体、无任何背景/边框, 高级克制。
+   原顶部"缓冲中…"文字胶囊已移除; load-failed 时让位(其 ::after 居中提示 z-index 更高且此处显式隐藏波形)。图标 DOM=#mpvBufferWave。 */
+#mpvBufferWave {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 29;
+}
+body.mpv-buffering #mpvBufferWave {
+  display: flex;
+}
+body.mpv-load-failed #mpvBufferWave {
+  display: none;
+}
+#mpvBufferWave .mpv-wave-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.92); /* iOS 简约白 */
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.4); /* 克制柔影, 保多变视频底上的可读性, 无边框 */
+  transform-origin: center;
+}
+#mpvBufferWave .mpv-wave-bar:nth-child(1) {
+  height: 12px;
+}
+#mpvBufferWave .mpv-wave-bar:nth-child(2) {
+  height: 22px;
+}
+#mpvBufferWave .mpv-wave-bar:nth-child(3) {
+  height: 16px;
+}
+#mpvBufferWave .mpv-wave-bar:nth-child(4) {
+  height: 10px;
+}
+body.mpv-buffering #mpvBufferWave .mpv-wave-bar {
+  animation: mpvWaveBounce 0.62s ease-in-out infinite;
+}
+body.mpv-buffering #mpvBufferWave .mpv-wave-bar:nth-child(1) {
+  animation-delay: 0s;
+}
+body.mpv-buffering #mpvBufferWave .mpv-wave-bar:nth-child(2) {
+  animation-delay: 0.1s;
+}
+body.mpv-buffering #mpvBufferWave .mpv-wave-bar:nth-child(3) {
+  animation-delay: 0.2s;
+}
+body.mpv-buffering #mpvBufferWave .mpv-wave-bar:nth-child(4) {
+  animation-delay: 0.3s;
+}
+@keyframes mpvWaveBounce {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.7);
+  }
+}
+body.mpv-load-failed::after {
+  content: "加载失败 — 播放源无法打开，可点右上角 ✕ 关闭";
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  pointer-events: none;
+  z-index: 30;
+}
+/* [midresume-20261001] 首帧之后的失败(Rust 载荷 phase=midstream)如实说"播放中断", 不再误报"播放源无法打开":
+   源已打开并开始播放, 失败发生在中途(源提前结束 / 中途连接失败); 经本机代理且可按字节续传的网络源,
+   在此之前已于有界预算内透明续传过。 */
+body.mpv-load-failed.mpv-load-failed-midstream::after {
+  content: "播放中断 — 视频源在播放中途终止，可点右上角 ✕ 关闭后重新打开";
+}
+
+/* hidden state hard-lock: invisible => not clickable */
+body:not(.controls-visible):not(.preview-mode) .dock-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-center-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-vol-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-side-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-sideleft-wrap, /* [pipkit 20260723] 左侧簇入硬锁 */
+body:not(.controls-visible):not(.preview-mode) .dock-ep-wrap,
+body:not(.controls-visible):not(.preview-mode):not(.mpv-nosource) .topbar-wrap, /* [D2] 无源态豁免硬锁 */
+body:not(.controls-visible):not(.preview-mode) .logo-wrap {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+/* 杜比标识不需要进入这组 !important 硬锁：其基础态已隐藏，只有
+   body.controls-visible .dv-badge.visible / preview-mode 才显示，与底部控制栏共用同一状态真源。 */
+
+body:not(.controls-visible):not(.preview-mode) .dock,
+body:not(.controls-visible):not(.preview-mode) .dock-side-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-sideleft-wrap, /* [pipkit 20260723] */
+body:not(.controls-visible):not(.preview-mode) .dock-ep-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock-plot-wrap,
+body:not(.controls-visible):not(.preview-mode):not(.mpv-nosource) .topbar, /* [D2] 无源态豁免硬锁 */
+body:not(.controls-visible):not(.preview-mode) .logo-wrap,
+body:not(.controls-visible):not(.preview-mode) .dock *,
+body:not(.controls-visible):not(.preview-mode) .dock-side-wrap *,
+body:not(.controls-visible):not(.preview-mode) .dock-sideleft-wrap *, /* [pipkit 20260723] */
+body:not(.controls-visible):not(.preview-mode) .dock-ep-wrap *,
+body:not(.controls-visible):not(.preview-mode) .dock-plot-wrap *,
+body:not(.controls-visible):not(.preview-mode):not(.mpv-nosource) .topbar *, /* [D2] 无源态豁免硬锁 */
+body:not(.controls-visible):not(.preview-mode) .logo-wrap * {
+  pointer-events: none !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   [pipkit 20260723] 锁定态(body.ui-locked): 播放栏不出现 — 市面播放器标准锁语义。
+   显隐引擎(showControls/3秒计时/探针)一字不动, 纯 CSS 门控: controls-visible 照常翻转,
+   但除左侧锁钮簇外全部 UI 硬锁不可见不可点(!important 压过 controls-visible 显示规则);
+   锁钮簇仍随 controls-visible 浮现/自隐 → 鼠标动=只出锁钮, 3 秒无活动=连锁钮也隐。
+   topbar 保留无源态豁免(D2 同语义: 空闲态 ✕ 永可达); .dv-badge 为内容标识非播放栏, 不入锁组;
+   音量药丸/弹出面板由锁定入口 JS 先行关闭(closeAll+volClosePill), 此处硬锁为第二道保险。
+   ════════════════════════════════════════════════════════════════════ */
+body.ui-locked .dock-wrap,
+body.ui-locked .dock-center-wrap,
+body.ui-locked .dock-vol-wrap,
+body.ui-locked .dock-side-wrap,
+body.ui-locked .dock-ep-wrap,
+body.ui-locked .dock-plot-wrap,
+body.ui-locked #progressWrap,
+body.ui-locked .vol-pill-wrap,
+body.ui-locked .popup,
+body.ui-locked:not(.mpv-nosource) .topbar-wrap,
+body.ui-locked .logo-wrap {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.ui-locked .dock-wrap *,
+body.ui-locked .dock-center-wrap *,
+body.ui-locked .dock-vol-wrap *,
+body.ui-locked .dock-side-wrap *,
+body.ui-locked .dock-ep-wrap *,
+body.ui-locked #progressWrap *,
+body.ui-locked .vol-pill-wrap *,
+body.ui-locked .popup *,
+body.ui-locked:not(.mpv-nosource) .topbar *,
+body.ui-locked .logo-wrap * {
+  pointer-events: none !important;
+}
+
+.topbar {
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+}
+.topbar-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  position: relative;
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+  padding: 0;
+}
+.topbar-btn::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.12) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.topbar-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: rgba(255, 255, 255, 0.92);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.25s ease;
+  position: relative;
+  z-index: 1;
+}
+.topbar-btn:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+.topbar-btn:hover::before {
+  opacity: 1;
+}
+.topbar-btn:hover svg {
+  stroke: #ffffff;
+}
+.topbar-btn:active {
+  transform: scale(0.88);
+}
+
+@keyframes topbar-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.topbar-btn.active::before {
+  opacity: 1;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.2) 0%,
+    transparent 70%
+  );
+  animation: topbar-glow-pulse 2.4s ease-in-out infinite;
+}
+.topbar-btn.active svg {
+  stroke: #ffffff;
+}
+.topbar-btn.active:hover::before {
+  animation: none;
+  opacity: 1;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.25) 0%,
+    transparent 70%
+  );
+}
+.topbar-btn-close:hover {
+  background: rgba(229, 72, 77, 0.78);
+}
+.topbar-btn-close:hover::before {
+  background: radial-gradient(
+    circle,
+    rgba(229, 72, 77, 0.5) 0%,
+    transparent 70%
+  );
+}
+.topbar-btn-close:hover svg {
+  stroke: #ffffff;
+}
+
+/* ====================================================================
+   Volume Pill — iOS Control Center vertical slider
+   ==================================================================== */
+.vol-pill-wrap {
+  position: fixed;
+  left: 0;
+  bottom: 50px;
+  z-index: 55;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.175, 0.885, 0.32, 1.2),
+    visibility 0s 0.26s;
+}
+.vol-pill-wrap.open {
+  pointer-events: auto;
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.175, 0.885, 0.32, 1.2),
+    visibility 0s 0s;
+}
+.vol-pill {
+  width: 36px;
+  height: 130px;
+  background: rgba(18, 18, 18, 0.92);
+  border-radius: 18px;
+  border: 0.5px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.vol-pill:active {
+  transform: scale(0.97);
+  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1);
+}
+.vol-pill-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 0 0 18px 18px;
+  transition: height 0.1s cubic-bezier(0.25, 1, 0.25, 1);
+  pointer-events: none;
+}
+.vol-pill-icon {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+.vol-pill-icon svg {
+  width: 16px;
+  height: 16px;
+  color: rgba(255, 255, 255, 0.35);
+}
+.vol-pill-pct {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(0, 0, 0, 0.65);
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  font-variant-numeric: tabular-nums;
+}
+.vol-pill:hover .vol-pill-pct,
+.vol-pill.dragging .vol-pill-pct {
+  opacity: 1;
+}
+.vol-pill-pct.light {
+  color: rgba(255, 255, 255, 0.5);
+}
+/* ====================================================================
+   10. Overlay Toast — 进度条上方居中提示（弹幕失败/跳过成功等）
+   ==================================================================== */
+.overlay-toast {
+  /* [tvui-20260901 用户拍板] 播放器内提示同批换肤为 TV 预览白胶囊(白0.92+黑字+白0.6边+深影内高光+弹簧浮入);
+     落位/字号/显隐机制零动。刻意不加 backdrop-filter: 覆盖层为透明窗, blur 采样不到 mpv 帧且徒增 GPU(gpumpo 纪律)。 */
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  z-index: 100;
+  pointer-events: none;
+  background: rgba(248, 248, 250, 0.92);
+  color: #1c1c1e;
+  /* [tvui3-20260901 用户拍板] 字体=顶导航选项同款栈A(仅字体族, 字号/颜色不动) */
+  font-family:
+    "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei",
+    "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Hiragino Sans GB",
+    system-ui, sans-serif;
+  font-synthesis: none;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  opacity: 0;
+  transition:
+    opacity 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  white-space: nowrap;
+  /* [dmbudget-20260903] 弹幕失败提示改为回传真实源错误(源名 + 阶段 + 原因, 长度不定): 单行胶囊封顶视口宽并省略, 绝不溢出窗口 */
+  max-width: calc(100vw - 40px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overlay-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ====================================================================
+   11+12. Responsive dock — [dockscale 20260721] 连续缩放重建
+   原五档离散断点(≤960/≤640/≤480 缩小 + ≥1600/≥2400 放大)已整体删除。根因档案:
+   ① 离散档位与动态内容宽度(选集标号/DV/章节/下一集/剧情文本)之间没有任何"不重叠"
+     约束 → 961~1150px 窗口与 PiP(工作区 1/3 宽)三簇必现重叠;
+   ② ≤640/≤480 档移动了 right/bottom 锚点(违反"锚点绝对不动"契约);
+   ③ #bPlay.icon-only 的 ID 特异性(1,1,0)永远压过档位里的 .btn.icon-only(0,2,0),
+     播放键在任何档位下都不缩小 —— 档位删除后该逃逸自然消亡。
+   现由统一连续缩放接管: 五个锚点(左24/中50%/右24/侧24/进度条56)永不变, 四簇共享唯一
+   --dock-scale(内层 .dock-scale 缩放层, 无过渡动画), 比例 = min(连续曲线 1.00→1.10,
+   水平/垂直/侧栏碰撞约束)。求解器 computeDockScale 见本文件 [dockscale-core-begin],
+   契约测试 scripts/test-dock-scale.js。已声明变化: 全屏放大上限 1.10(原 ≥1600≈1.118 /
+   ≥2400≈1.294, 换取永不侵入进度条), 1366~1600px 窗口连续放大(原 1492 窗口态恒 1.0)。
+   ==================================================================== */
+
+/* ════════ [B3-20260616] 统一搜索海报墙(字幕/弹幕共用, 外观/位置/开合对齐剧集选项面板 .popup-ep) ════════ */
+/* [searchfix2-20260620] R7 以 API 选项条为顶点压低面板高度(300→200), 避免搜索界面太高挡住观影 */
+.popup.popup-search {
+  bottom: 95px;
+  left: 20px;
+  right: 20px;
+  max-height: 264px;
+} /* [mpvbatch-req1] 竖向玻璃卡更高 → 面板 200→264 容下一行卡 */
+.popup.popup-search .popup-card {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ovl-search-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px 6px;
+} /* [searchfix2-20260620] R7 收紧头部, 输入框贴近 API 选项条 */
+/* [uiglass-dmfix-20260625] 头部三区栅格(Apple级): 左[返回+标题+搜索框] / 中[弹幕接口条] / 右[结果数+X] 同一水平线; 左右区 flex:1 等分 → 中区天然居中 */
+.ovl-search-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ovl-search-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: flex-end;
+}
+/* [apichips-20260619] 已配置弹幕/字幕 API 选项条: 搜索框下方居中常驻(即使0结果也显示, 让用户直观确认接口配置已生效) */
+.ovl-api-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+} /* [uiglass-dmfix-20260625] 由"搜索框下方独立一行"改为"头部中区"内联居中 → 与左右区同一水平线; 去换行与底部留白 */
+.ovl-api-chips:empty {
+  display: none;
+}
+.ovl-api-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+.ovl-api-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ovl-api-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  flex: 0 0 auto;
+}
+.ovl-api-chip.is-default {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.92);
+  color: #1a1a1a;
+}
+.ovl-api-chip.is-default::before {
+  background: #16a34a;
+}
+.ovl-api-chip.is-disabled {
+  opacity: 0.45;
+}
+.ovl-api-chip.is-disabled::before {
+  background: rgba(255, 255, 255, 0.4);
+}
+/* [mpvbatch-req1] 选集视图: 玻璃卡层次感(剧集卡抬升靠前 + 单集略小后退下沉), 复用新玻璃基础 .ovl-pcard */
+.ovl-pcard.ovl-epv-series {
+  z-index: 2;
+  margin-right: 24px;
+  cursor: pointer;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ovl-epv-series::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  right: -18px;
+  width: 14px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.24), transparent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.ovl-pcard.ovl-epv-card {
+  z-index: 1;
+  border: none;
+} /* [uiglass-dmfix-20260625] 去掉旧"下沉缩小"层次(原配合已删除的剧集主卡): 单集卡 = 与结果卡同款白毛玻璃全尺寸; border:none 彻底去除单集卡边框(只留右上角对号指示); hover 复用 .ovl-pcard 基础 hover */
+.ovl-pcard.ovl-epv-card.loading {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.ovl-pcard.ovl-epv-card.active {
+  background: rgba(255, 255, 255, 0.86);
+  z-index: 2;
+} /* [uiglass-dmfix-20260625] 已应用: 彻底去边框(原 border-color rgba(255,255,255,.55) 删除), 仅靠右上角 iOS 蓝对号指示; 仅轻微提亮底 */
+.ovl-epv-epno {
+  flex: 0 0 auto;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: rgba(120, 120, 128, 0.16);
+  color: #1d1d1f;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+} /* [uiglass-dmfix-20260625] 白卡集号徽章: 灰底深字(Apple tertiary fill) */
+/* [batch9-20260620] #6 当前在播集高亮: 满尺寸 + 蓝色集号徽章 + tag"正在播放"; [uiglass-dmfix-20260625] 去边框, 由右上角对号指示 */
+.ovl-pcard.ovl-epv-card.ovl-epv-current {
+  background: rgba(255, 255, 255, 0.86);
+  z-index: 3;
+}
+.ovl-pcard.ovl-epv-card.ovl-epv-current .ovl-epv-epno {
+  background: #0a84ff;
+  color: #fff;
+}
+.ovl-pcard.ovl-epv-card.ovl-epv-current .ovl-pcard-tag {
+  color: #0a84ff;
+  font-weight: 700;
+}
+/* [req12 20260624] 选中/已应用的单集卡 → 右下角"对号"指示(替代被删除的蓝色选中边框)。背景 1:1 复刻搜索结果右上角 X 键 .ovl-search-close(玻璃圆钮: bg .15 + border .22 + blur10 + inset高光 + 投影), 图标=iOS 加粗饱满圆滑对号(SVG 全 %编码, RAWTEXT 安全)。纯 CSS ::after, 随 .active/.ovl-epv-current 自动显隐, 无需 JS。 */
+.ovl-pcard.ovl-epv-card.active::after,
+.ovl-pcard.ovl-epv-card.ovl-epv-current::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: #0a84ff;
+  border: none;
+  box-shadow:
+    0 2px 6px rgba(10, 132, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 13 10 18 19 7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+  z-index: 6;
+  pointer-events: none;
+}
+/* [batch9-20260620] 选集固定区(sticky 贴左): 横滚时剧集卡不动, 右侧单集从其后滑过; 剧集卡箭头=toggle(再点收起) */
+.ovl-epv-fixed {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  background: rgba(28, 28, 30, 0.96);
+} /* [req12 20260625 B6④] 不透明底(≈面板 .popup-card 色 rgba(28,28,30,.92))→ 遮挡横滚时滑到 sticky 剧集主卡身后的单集卡, 形成清晰左边界(原透明: 单集卡透过玻璃显形成"重合丑")。底色≈面板, 对面板几乎不可见, 只挡身后单集卡 */
+/* [searchfix2-20260620] R4 尾部补偿: 末集后留剧集卡宽度空位 + 配合 strip 的 scroll-padding-left */
+.ovl-epv-spacer {
+  flex: 0 0 220px;
+  align-self: stretch;
+  pointer-events: none;
+}
+.ovl-pcard.ovl-epv-series.ovl-pcard-expanded .ovl-pcard-arrow {
+  transform: rotate(90deg);
+  background: rgba(255, 255, 255, 0.3);
+}
+/* [searchfix2-20260620] R8 返回键 = 首页 Hero 收藏键 #pwHomePage .pw-btn-icon 玻璃配方字节级照搬(圆形/底.15/边.22/blur10 sat160/inset高光) */
+.ovl-search-back {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  flex: 0 0 auto;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+.ovl-search-back:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: scale(1.08);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ovl-search-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.3px;
+  flex: 0 0 auto;
+  font-family: var(--font-nav);
+  font-synthesis: none;
+} /* [ovlsearchui-20260903 用户拍板] 标题字体 = 顶部导航栏同栈(--font-nav, 定义见 :root) */
+.ovl-search-inputwrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 0 6px 0 12px;
+  height: 32px;
+  flex: 0 1 300px;
+} /* [uiglass-dmfix-20260625] 搜索框 380→300 让头部三区一行不挤 */
+.ovl-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-size: 13px;
+  font-family: var(--font);
+}
+.ovl-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+/* [ovlsearchui-20260903 用户拍板] 输入框内搜索键 = 弹幕/字幕面板右上角放大镜同一 SVG(标记逐字同 #subSearchFab), 纯图标: 无底无边; 交互与同样无底的刷新键一致(hover 降不透明度 / active 微缩) */
+.ovl-search-go {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  border: none;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    opacity 0.15s ease,
+    transform 0.1s ease;
+}
+.ovl-search-go:hover {
+  opacity: 0.72;
+}
+.ovl-search-go:active {
+  transform: scale(0.92);
+}
+.ovl-search-status {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+} /* [uiglass-dmfix-20260625] 三区栅格右区: 允许收缩+省略号, 防窄窗口下长剧名撑破布局(原 margin-left:auto 由右区 justify-content:flex-end 接管) */
+.ovl-search-status.error {
+  color: #ff6b6b;
+}
+/* [searchfix2-20260620] R8 X 关闭键 = Hero 收藏键玻璃配方(与返回键完全同款) */
+.ovl-search-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+  flex: 0 0 auto;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+.ovl-search-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: scale(1.08);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+/* [searchfix2-20260620] R7 收紧条带高度(min-height 92→78, 内边距收窄), 配合卡片瘦身让面板更矮 */
+/* [ovlwheel 20260813] ★根治「部分用户滚轮滚不动搜索结果」★ —— 删除 scroll-snap-type: x proximity。
+     根因(实测几何 + 本文件既有档案双证):
+       · 本条带唯一残留 proximity 吸附的地方就是【结果列表】: 选集视图在 _ovlShowEpisodeView 里已被 JS
+         强制 scrollSnapType='none'(见该处 [R2b 20260621] 注释), 而 _ovlRenderResults 反向执行
+         scrollSnapType='' 把 CSS 吸附还原回来 → 只有结果列表带着吸附跑原生滚轮路径。
+       · 结果列表的 onwheel 被显式置 null(走 Chromium 原生"竖滚轮驱动纯横向滚动容器"), 每次滚轮位移后
+         吸附引擎按 proximity 回落到最近吸附点。卡片 .ovl-pcard 为 min-width:160/max-width:240 + gap:16
+         → 吸附点间距 176~256px 随结果文案宽度浮动; 而 Windows 滚轮单格位移随"每次滚动行数"设置、高分辨率
+         滚轮/触控板驱动而异(典型 ~100px)。当【单格位移 < 间距/2】时吸附把位移整体回抵到原点 = 净零 = 锁死;
+         间距窄或滚动步长大的机器则能越过吸附点 → 完全解释"有的电脑能滚、有的滚不动"。
+         该机理与团队自己在选集视图记录的"向右位移被吸附抵消归零=锁死"逐字同源。
+     已排除的两条候选(留档, 免后人重查):
+       ① 纵向溢出吃掉滚轮 —— 不成立: .popup/.popup-card 均 overflow:visible, 条带永不被 max-height:264
+          压缩; 卡高约 117px < 条带内容高约 192px, scrollHeight==clientHeight, 不存在纵向可滚。
+       ② Rust 点击穿透层吃掉滚轮 —— 不成立: _isOverlayHoverInteractive 含 closest('.popup.open'),
+          搜索面板即 .popup.open → hover=true → set_ignore_cursor_events(false), 滚轮必达 WebView
+          (否则卡片点击也不可能工作)。
+     注: .ovl-pcard 的 scroll-snap-align 保留不动 —— 无吸附容器时它本就是空操作, 且该类与选集卡
+     .ovl-epv-card 共用, 不动它即对选集视图零影响(本批次按用户拍板 B: 选集视图一切照旧)。 */
+.ovl-search-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 14px 12px 18px;
+  scrollbar-width: none;
+} /* [mpvbatch-req1] 等高拉伸 + gap 16 对齐版本卡条带 */
+.ovl-search-strip::-webkit-scrollbar {
+  display: none;
+}
+/* [req12 20260624] 仅"选集视图"(横条含 .ovl-epv-card)显示 iOS 简约白横向滑动条(默认搜索结果列表仍隐藏滚动条); :has() WebView2/Chrome122 支持。 */
+.ovl-search-strip:has(.ovl-epv-card) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+}
+.ovl-search-strip:has(.ovl-epv-card)::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+.ovl-search-strip:has(.ovl-epv-card)::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 3px;
+}
+.ovl-search-strip:has(.ovl-epv-card)::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+.ovl-search-strip:has(.ovl-epv-card)::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* ══════════════════════════════════════════════════════════════════════════════════════════
+     [ovlrail 20260813] 搜索【结果列表】底部居中横向滑轨 — 设计与放映厅·媒体库服务器视图·继续观看
+     区域的滑轨同源: 逐值移植 styles/main.css 的共享组件 .polaris-hrail(flow 模式), 行为逐字移植
+     js/polaris-horizontal-scroll.js v2(见本文件 [ovlrail-core] 段)。
+     为何是移植而非引用: 本覆盖层是自包含窗口(仅加载 ./js/ipc-shim.js, 零 link 样式表), 拿不到
+     styles/main.css 与该 helper; 给一个点击穿透覆盖层新挂外部依赖风险更大, 故按原值内联。
+     仅保留 flow 模式实际使用到的声明(overlay 模式那几条会被 --flow 立即覆盖, 属死规则, 不搬)。
+     刻意不搬 .polaris-hrail-host{position:relative}: flow 模式不需要它, 不加即保证不改变
+     .popup-card 的包含块, 对 .ovl-ep-flyout(position:fixed) 等零影响。
+     用户拍板 B: 选集视图沿用既有原生细滚动条(上方 :has(.ovl-epv-card) 五条规则) → 下面这条 :has()
+     闸门在选集视图下把滑轨整体 display:none(连 32px 让位空间一并收回), 两种滚动条绝不并存。 */
+.polaris-hrail--flow {
+  position: relative;
+  width: 100%;
+  height: 0;
+  overflow: visible;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: translate3d(0, 3px, 0);
+  pointer-events: none;
+  --polaris-hrail-width: clamp(180px, 36%, 520px);
+  transition:
+    height 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.polaris-hrail--flow.has-overflow.is-visible {
+  height: 32px;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+.polaris-hrail-track {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: var(--polaris-hrail-width);
+  max-width: calc(100% - 28px);
+  height: 14px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  cursor: pointer;
+  touch-action: none;
+}
+/* 14px 命中槽内嵌 8px 视觉轨: 更粗、更圆、更好点 */
+.polaris-hrail-track::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+.polaris-hrail-thumb {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  height: 8px;
+  min-width: 48px;
+  z-index: 1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+.polaris-hrail.is-dragging,
+.polaris-hrail.is-dragging .polaris-hrail-thumb {
+  cursor: grabbing;
+}
+.polaris-hrail.is-dragging .polaris-hrail-thumb {
+  background: rgba(255, 255, 255, 0.96);
+}
+/* 拍板 B 闸门: 选集视图(条带含 .ovl-epv-card)一律不显滑轨, 维持既有原生细滚动条 */
+.popup.popup-search
+  .popup-card:has(#ovlSearchStrip .ovl-epv-card)
+  > .polaris-hrail {
+  display: none;
+}
+.ovl-search-empty {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+  padding: 40px 10px;
+}
+.ovl-search-spinner {
+  width: 26px;
+  height: 26px;
+  margin: 40px;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ovlSpin 0.8s linear infinite;
+}
+@keyframes ovlSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* [mpvbatch-req1] 搜索结果卡 = 详情页版本卡 .pw-detail-source-card 逐字节同构(竖向玻璃卡) + Design A 内部布局(顶部标签行→标题→底部来源行)。
+     结构: .ovl-pcard > .ovl-pcard-top(.ovl-pcard-tag [+ .ovl-pcard-arrow]) + .ovl-pcard-title + .ovl-pcard-srcrow(.ovl-pcard-srcicon + .ovl-pcard-srcname)。 */
+.ovl-pcard {
+  flex: 0 0 auto;
+  min-width: 160px;
+  max-width: 240px;
+  cursor: pointer;
+  scroll-snap-align: start;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  color: #1d1d1f;
+  background: rgba(255, 255, 255, 0.95);
+  border: 0.5px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition:
+    background-color 0.25s cubic-bezier(0.25, 1, 0.5, 1),
+    transform 0.25s cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+} /* [GPU·搜索卡去玻璃 → 治"搜索结果界面卡住"] 删 backdrop-filter blur(30px)(每张结果/剧集卡一个 GPU 合成层, 批量同步插入即 GPU 风暴致界面冻结); 改不透明白底 + 轻投影保留卡片观感; transition:all→具体属性避免无谓重绘 */ /* [uiglass-dmfix-20260625] Apple 白色厚毛玻璃 + 首页继续观看卡 #pwHomePage .pw-continue-card 立体质感(圆角12 + box-shadow 字节同款); 文字反深 #1d1d1f */ /* [ovlsearchui-20260903 用户拍板] 圆角 12→20 = 图一(tvOS 列表行, 圆角≈行高 17%)按结果卡实际高度换算; 过渡曲线/时长 = 四键同款, 仍按属性列举(不用 all, 见左侧 GPU 注释) */
+.ovl-pcard:hover {
+  background: rgba(255, 255, 255, 0.96);
+  color: #1a1a1a;
+  transform: scale(1.03);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  z-index: 20;
+} /* [ovlsearchui-20260903 用户拍板] 悬停 = 个人中心四键同款(main.css .v10-login-btn-secondary:hover 逐字: 白 .96 / 黑字 / scale 1.03 / 0 14px 34px 浮影), 曲线与时长在 .ovl-pcard 的 transition; 原海报卡式 scale 1.045 + filter(合成层) 退役 */
+.ovl-pcard:active {
+  transform: scale(0.99);
+}
+.ovl-pcard-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+}
+.ovl-pcard-tag {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(60, 60, 67, 0.6);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovl-pcard-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ovl-pcard-srcrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.ovl-pcard-srcicon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(60, 60, 67, 0.6);
+}
+.ovl-pcard-srcicon svg {
+  width: 100%;
+  height: 100%;
+}
+.ovl-pcard-srcname {
+  min-width: 0;
+  font-size: 13px;
+  color: rgba(60, 60, 67, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovl-pcard-arrow {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(120, 120, 128, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1d1d1f;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
+}
+.ovl-pcard:hover .ovl-pcard-arrow {
+  background: rgba(120, 120, 128, 0.24);
+}
+.ovl-pcard-arrow:hover {
+  background: rgba(120, 120, 128, 0.32);
+  transform: scale(1.1);
+}
+.ovl-pcard.ovl-pcard-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.ovl-pcard.ovl-pcard-done {
+  background: rgba(255, 255, 255, 0.86);
+} /* [uiglass-dmfix-20260625] 电影卡"已加载"态: 去白边框, 提亮白玻璃底(右上角绿点仍保留) */
+.ovl-pcard.ovl-pcard-done::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  background: #4ade80;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #4ade80;
+}
+.ovl-ep-flyout {
+  position: fixed;
+  z-index: 100002;
+  width: 204px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(28, 28, 30, 0.96);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  transform: translateX(-8px) scale(0.96);
+  transform-origin: left center;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s var(--bounce);
+  scrollbar-width: none;
+}
+.ovl-ep-flyout::-webkit-scrollbar {
+  display: none;
+}
+.ovl-ep-flyout.active {
+  opacity: 1;
+  transform: none;
+}
+.ovl-ep-chip {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovl-ep-chip:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.ovl-ep-chip.active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1a1a1a;
+  font-weight: 700;
+}
+.ovl-ep-chip.loading {
+  opacity: 0.55;
+}
+/* ============================================================================
+   [ovlwhite-20260617] iOS 简约白 · 8 设置面板内层翻深统一覆盖
+   作用域: 字幕/音频/弹幕/PRO/跳过/视频信息/画面比例 七面板内 文字·图标·控件·描边·hover·选中态([ovlref-20260902] 版本/设置面板改纯黑皮、解码弹窗已删, 均已退出本家族)。
+   置于样式表结尾前(⚠ 此 CSS 注释内严禁写出 style 闭合标签字面量, 否则 HTML RAWTEXT 解析会在此提前终止 style 元素, 致后续整段 CSS 变可见乱码且失效) → 同特异性按源顺序覆盖原深色规则; 共享根按面板作用域隔离。
+   ★严格不动: 搜索海报墙(#pSearch/.ovl-*)·剧集(#pEp/.ovl-ep-flyout)·剧情简介(#pCine/.btn-plot-pill)·搜索内嵌(.dm-search-*/
+.sub-search-*)。
+   ============================================================================ */
+/* 外壳收尾: 去 saturate(消蓝紫放大+省GPU) + 深发丝描边 + 柔高光 */
+.popup-sub .popup-card, .popup-aud .popup-card, .popup-dm .popup-card,
+.popup-pro .popup-card, .popup-skip .popup-card, .popup-chap .popup-card,   /* [chapink-20260920] 章节面板补入翻白家族(外壳) */
+.popup.popup-info .popup-card {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(60, 60, 67, 0.16);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.14),
+    0 18px 44px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+/* 文字继承根(作用域隔离, 不动 552/554/555 全局定义) */
+/* [chapink-20260920 用户拍板·底层根治] 章节面板(.popup-chap)自 iso2-B4 起用上方 856 组的浅色玻璃底, 却从未列入本翻白
+   家族 → .popup-card 基色 var(--white) / .popup-title 白 / .chap-time 继承白再叠 opacity → 白底白字看不清。
+   现补入外壳·文字继承根·标题三处名单, 与字幕面板同一套令牌; .chap-time 改用颜色令牌(见 724 组)。 */
+.popup-sub .popup-card,
+.popup-aud .popup-card,
+.popup-dm .popup-card,
+.popup-pro .popup-card,
+.popup-skip .popup-card,
+.popup-chap .popup-card,
+.popup-info .popup-card {
+  color: #1c1c1e;
+} /* [fsback-20260905] -.popup-fit .fit-group(弹窗已删) */
+.popup-sub .popup-title,
+.popup-aud .popup-title,
+.popup-dm .popup-title,
+.popup-pro .popup-title,
+.popup-skip .popup-title,
+.popup-chap .popup-title {
+  color: #1c1c1e;
+}
+.popup-info .popup-title {
+  color: rgba(60, 60, 67, 0.6);
+}
+.popup-pro .popup-sub {
+  color: rgba(60, 60, 67, 0.6);
+}
+.popup-skip .dm-title,
+.popup-dm .dm-title {
+  color: #1c1c1e;
+}
+/* 共享控件: 开关/滑块/菜单项/滚动条(均仅存在于翻白面板内) */
+.toggle-slider {
+  background: rgba(120, 120, 128, 0.2);
+}
+.toggle-slider::before {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.apple-slider {
+  background: rgba(120, 120, 128, 0.2);
+}
+.apple-slider::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.sub-menu-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+.sub-menu-item:active {
+  background: rgba(0, 0, 0, 0.08);
+}
+.sub-menu-text {
+  color: #1c1c1e;
+}
+.sub-menu-arrow {
+  color: rgba(60, 60, 67, 0.6);
+}
+.sub-menu-sep {
+  background: rgba(60, 60, 67, 0.18);
+}
+.sub-panel-main::-webkit-scrollbar-thumb,
+.sub-panel-tracks::-webkit-scrollbar-thumb,
+.sub-panel-search::-webkit-scrollbar-thumb,
+.sub-panel-secondary::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.4);
+}
+/* 字幕面板 */
+.sub-row {
+  border-bottom-color: rgba(60, 60, 67, 0.18);
+}
+.sub-label {
+  color: #1c1c1e;
+}
+.sub-slider-val {
+  color: rgba(60, 60, 67, 0.6);
+}
+.sub-delay-btn {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.16);
+  color: #1c1c1e;
+}
+.sub-delay-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(60, 60, 67, 0.28);
+  color: #000;
+}
+.sub-delay-btn:active {
+  background: rgba(0, 0, 0, 0.08);
+}
+.sub-delay-input {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.12);
+  color: #1c1c1e;
+}
+.sub-delay-input:focus {
+  background: rgba(0, 0, 0, 0.04);
+}
+.sub-delay-unit {
+  color: rgba(60, 60, 67, 0.6);
+}
+.sub-color-dot[data-color="#FFFFFFFF"] {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.15),
+    0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.sub-font-btn {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.16);
+  color: #1c1c1e;
+}
+.sub-font-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(60, 60, 67, 0.28);
+  color: #000;
+}
+.sub-font-reset {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.16);
+  color: rgba(60, 60, 67, 0.6);
+}
+.sub-autobg-hint {
+  color: rgba(60, 60, 67, 0.6);
+}
+.sub-hotkey-hint {
+  color: rgba(60, 60, 67, 0.6);
+  border-bottom-color: rgba(60, 60, 67, 0.18);
+} /* [dmhotkeys-20260908] 同步行快捷键提示翻白配色(文字同 .sub-autobg-hint, 分隔线同 .sub-row 令牌) */
+/* 弹幕面板(不含搜索 .dm-search-*) */
+.dm-match-info {
+  color: rgba(60, 60, 67, 0.6);
+}
+/* [dmcount 20260813] 数量徽标翻白配色 — 浅色令牌(底 rgba(120,120,128,.16) / 边 rgba(60,60,67,.18));
+   本块沿用此处既有的"不加面板前缀"写法: .dm-count-badge 只存在于 .popup-dm 内, 作用域天然隔离。
+   [ovlpanel-20260903] 同行刷新键已去底去边, 令牌仅徽标自用; 刷新键翻白色 = "弹幕"标题字色 #1c1c1e(波形条 currentColor)。 */
+.dm-count-badge {
+  background: rgba(120, 120, 128, 0.16);
+  color: rgba(60, 60, 67, 0.78);
+  box-shadow: inset 0 0 0 0.5px rgba(60, 60, 67, 0.18);
+}
+.dm-refresh-fab {
+  color: #1c1c1e;
+}
+.dm-loader-icon .wave-bar {
+  fill: #1c1c1e;
+}
+/* PRO 面板 */
+.output-btn-chevron {
+  color: rgba(60, 60, 67, 0.3);
+}
+.output-settings-btn:hover .output-btn-chevron {
+  color: #1c1c1e;
+}
+.popup-pro .z-mark {
+  background: linear-gradient(
+    135deg,
+    #1c1c1e 0%,
+    #48484a 45%,
+    #1c1c1e 70%,
+    #636366 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.sec-label {
+  color: rgba(60, 60, 67, 0.6);
+}
+.pro-vcard {
+  background: rgba(120, 120, 128, 0.12);
+  border-color: rgba(60, 60, 67, 0.18);
+}
+.pro-vcard:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(60, 60, 67, 0.28);
+}
+.pro-vcard.active {
+  background: rgba(28, 28, 30, 0.92);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+}
+.pro-vcard-name {
+  color: #1c1c1e;
+}
+.pro-vcard-desc {
+  color: rgba(60, 60, 67, 0.6);
+}
+.pro-vcard.active .pro-vcard-name {
+  color: rgba(255, 255, 255, 0.92);
+}
+.pro-vcard.active .pro-vcard-desc {
+  color: rgba(255, 255, 255, 0.6);
+}
+.pro-vcard.active .pro-vcard-check {
+  background: rgba(255, 255, 255, 0.2);
+}
+.pro-vcard.active .pro-vcard-check svg {
+  color: rgba(255, 255, 255, 0.92);
+}
+.pro-vcard.pro-locked .pro-vcard-name,
+.pro-vcard.pro-locked .pro-vcard-desc {
+  color: rgba(60, 60, 67, 0.3);
+}
+.pro-achip {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.12);
+  color: #1c1c1e;
+}
+.pro-achip:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+.pro-achip.active {
+  background: rgba(28, 28, 30, 0.92);
+  color: rgba(255, 255, 255, 0.92);
+}
+.audio-exclusive-row {
+  border-top-color: rgba(60, 60, 67, 0.18);
+}
+.audio-exclusive-name {
+  color: #1c1c1e;
+}
+.audio-exclusive-desc {
+  color: rgba(60, 60, 67, 0.6);
+}
+.audio-output-section {
+  border-top-color: rgba(60, 60, 67, 0.18);
+}
+.audio-mode-btn {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(120, 120, 128, 0.12);
+  color: rgba(60, 60, 67, 0.72);
+}
+.audio-mode-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #1c1c1e;
+}
+.audio-mode-btn.active {
+  background: rgba(28, 28, 30, 0.92);
+  color: #fff;
+}
+.audio-passthrough-fields {
+  border-color: rgba(60, 60, 67, 0.16);
+  background: rgba(120, 120, 128, 0.08);
+}
+.audio-field-label,
+.audio-output-confirm {
+  color: rgba(60, 60, 67, 0.68);
+}
+.audio-device-trigger {
+  border-color: rgba(60, 60, 67, 0.18);
+  background: rgba(255, 255, 255, 0.78);
+  color: #1c1c1e;
+}
+.audio-device-trigger:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(60, 60, 67, 0.28);
+}
+.audio-device-trigger:focus-visible {
+  border-color: rgba(60, 60, 67, 0.32);
+  box-shadow: 0 0 0 2px rgba(60, 60, 67, 0.12);
+}
+.audio-device-listbox {
+  border-color: rgba(60, 60, 67, 0.2);
+  background: rgba(248, 248, 250, 0.98);
+  color: #1c1c1e;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+.audio-device-option {
+  color: rgba(60, 60, 67, 0.82);
+}
+.audio-device-option.is-active {
+  background: rgba(120, 120, 128, 0.13);
+  color: #1c1c1e;
+}
+.audio-device-option[aria-selected="true"] {
+  background: rgba(28, 28, 30, 0.92);
+  color: #fff;
+}
+.audio-device-option.is-empty {
+  color: rgba(60, 60, 67, 0.5);
+}
+.audio-codec-option {
+  background: rgba(120, 120, 128, 0.13);
+  color: rgba(60, 60, 67, 0.72);
+}
+.audio-output-warning {
+  color: #9a5d00;
+}
+.audio-output-save {
+  background: rgba(28, 28, 30, 0.92);
+  color: #fff;
+}
+/* 跳过面板 */
+.skip-row {
+  border-bottom-color: rgba(60, 60, 67, 0.18);
+}
+.skip-label {
+  color: #1c1c1e;
+}
+.skip-segment {
+  background: rgba(120, 120, 128, 0.16);
+  color: #1c1c1e;
+}
+.skip-segment:focus {
+  background: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.18);
+}
+.skip-sep {
+  color: rgba(60, 60, 67, 0.6);
+}
+.skip-mode-label {
+  color: rgba(60, 60, 67, 0.6);
+}
+.skip-mode-opt {
+  background: rgba(120, 120, 128, 0.16);
+  color: rgba(60, 60, 67, 0.6);
+}
+.skip-mode-opt.active {
+  background: rgba(28, 28, 30, 0.92);
+  color: #fff;
+}
+.skip-mark-btn {
+  background: rgba(120, 120, 128, 0.16);
+  color: rgba(60, 60, 67, 0.72);
+}
+.skip-mark-btn:hover {
+  background: rgba(28, 28, 30, 0.92);
+  color: #fff;
+}
+.skip-media-key {
+  color: rgba(60, 60, 67, 0.6) !important;
+}
+/* [ovlref-20260902] 原"解码面板翻深"组已随 pDecode 整链删除; 设置面板解码三档(.ref-row.decode-chip)为纯黑皮, 不属本翻白家族 */
+/* 视频信息面板 */
+.info-label {
+  color: rgba(60, 60, 67, 0.6);
+}
+.info-value {
+  color: #1c1c1e;
+}
+/* [fsback-20260905 用户拍板] 原"画面比例面板"翻白覆盖组(.fit-row/.fit-icon/.fit-name/.fit-desc 深字浅底)整体移除:
+   这组选择器不带 .popup-fit 作用域, 三行迁入纯黑参考图皮的设置面板后会把白字翻成深字(深底深字不可读);
+   翻白只属于已删除的独立弹窗, 迁入后沿用 .fit-group 深色基础样式(白字 / 白底选中勾)。 */
+
+/* ════════════════════════════════════════════════════════════════
+   [cinehero-single 20260729] MPV 剧情简介唯一呈现层：放映厅 Hero 同构信息区。
+   - 点击 #bPlot 直接打开/关闭 #pCine；不再保留旧 Apple TV 紧凑卡或二级展开状态。
+   - 只消费现有播放会话、元数据、收藏及规格检测真值，不复制媒体状态。
+   - 默认两行简介，右下展开按钮按真实溢出显示；主进度条始终由底部播放栏负责。
+   ════════════════════════════════════════════════════════════════ */
+.popup.popup-cine,
+.popup.popup-cine.open {
+  left: clamp(24px, 2.2vw, 44px);
+  right: auto;
+  bottom: 96px;
+  transform: none;
+  transition:
+    opacity 0.24s ease,
+    visibility 0s 0s;
+}
+.popup.popup-cine:not(.open) {
+  transition:
+    opacity 0.24s ease,
+    visibility 0s 0.24s;
+}
+.cine-hero-panel {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  width: min(calc(100vw - 48px), clamp(420px, 31.25vw, 640px));
+  min-height: 280px;
+  max-height: calc(100vh - 176px);
+  padding: clamp(18px, 1.55vw, 30px);
+  color: #fff;
+  font-family: var(--font);
+  isolation: isolate;
+  animation: cine-hero-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cine-hero-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -8% -5% -12% -8%;
+  background:
+    radial-gradient(
+      ellipse at 24% 76%,
+      rgba(0, 0, 0, 0.68) 0%,
+      rgba(0, 0, 0, 0.43) 34%,
+      rgba(0, 0, 0, 0.14) 60%,
+      transparent 76%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0%,
+      rgba(0, 0, 0, 0.12) 66%,
+      transparent 100%
+    );
+  filter: blur(14px);
+}
+@keyframes cine-hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.cine-hero-info {
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+}
+.cine-hero-eyebrow {
+  margin-bottom: 8px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+.cine-hero-title-wrap {
+  min-height: 58px;
+}
+.cine-hero-logo {
+  display: none;
+  width: auto;
+  height: auto;
+  max-width: min(420px, 78%);
+  max-height: min(120px, 14vh);
+  margin-bottom: 12px;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.7));
+}
+.cine-hero-title {
+  display: block;
+  margin: 0 0 12px;
+  max-width: 100%;
+  color: #fff;
+  font-family: var(--font-nav);
+  font-size: clamp(36px, 2.7vw, 52px);
+  font-weight: 800;
+  font-synthesis: none;
+  letter-spacing: -1.5px;
+  line-height: 1.1;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cine-hero-title-wrap.has-logo .cine-hero-logo {
+  display: block;
+}
+.cine-hero-title-wrap.has-logo .cine-hero-title {
+  display: none;
+}
+.cine-hero-meta {
+  min-height: 1.2em;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--font-nav);
+  font-size: 15px;
+  font-synthesis: none;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
+}
+.cine-hero-meta-sep {
+  color: rgba(255, 255, 255, 0.42);
+}
+.cine-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-nav);
+  font-size: 11px;
+  font-weight: 800;
+  font-synthesis: none;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.cine-badge.cine-badge-mark {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+}
+.cine-badge.cine-badge-mark svg {
+  display: block;
+  width: auto;
+  fill: currentColor;
+}
+.cine-badge.cine-badge-dv svg {
+  height: 16px;
+}
+.cine-badge.cine-badge-hdricon svg {
+  height: 18px;
+}
+.cine-hero-overview-wrap {
+  position: relative;
+  max-width: 100%;
+  margin-bottom: 20px;
+}
+.cine-hero-overview {
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 15px;
+  line-height: 1.55;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition:
+    max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-right 0.18s ease;
+}
+.cine-hero-overview-wrap.has-expand .cine-hero-overview {
+  padding-right: 32px;
+}
+.cine-hero-overview.cine-ov-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  max-height: min(180px, 24vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cine-hero-overview.cine-ov-expanded::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.cine-hero-overview-expand {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.9;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+.cine-hero-overview-expand:hover {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.cine-hero-overview-expand:active {
+  transform: scale(0.92);
+}
+.cine-hero-overview-expand svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cine-hero-overview-expand.cine-ov-open svg {
+  transform: rotate(180deg);
+}
+.cine-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cine-hero-play-btn {
+  min-height: 50px;
+  padding: 11px 28px;
+  border: none;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #f2f2f2;
+  color: #000;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.16);
+  font-family: var(--font-nav);
+  font-size: clamp(18px, 1.05vw, 21px);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.35s ease,
+    background 0.25s ease;
+}
+.cine-hero-play-btn:hover {
+  background: #fff;
+  transform: scale(1.08);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.38),
+    0 0 36px rgba(255, 255, 255, 0.45);
+}
+.cine-hero-play-btn:active {
+  transform: scale(0.97);
+}
+.cine-hero-play-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  fill: currentColor;
+  stroke: none;
+}
+.cine-hero-icon-btn {
+  width: clamp(44px, 2.7vw, 54px);
+  height: clamp(44px, 2.7vw, 54px);
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  isolation: isolate;
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.35s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+.cine-hero-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: scale(1.08);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.cine-hero-icon-btn:active {
+  transform: scale(0.94);
+}
+/* 首页海报墙 Hero 收藏图标逐项同源：1.4vw、stroke 4、圆头圆角和同一组 24×24 路径。 */
+.cine-hero-icon-btn svg {
+  width: 1.4vw;
+  height: 1.4vw;
+  stroke: currentColor;
+  stroke-width: 4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#cineHeroAdd[data-fav="1"] > svg {
+  display: none;
+}
+#cineHeroAdd[data-fav="1"]::after {
+  content: "";
+  display: block;
+  width: 1.4vw;
+  height: 1.4vw;
+  background: no-repeat center / contain
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><polyline points='4 12 10 18 20 6'/></svg>");
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-hero-panel {
+    animation: none;
+  }
+}

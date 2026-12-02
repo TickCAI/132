@@ -1,0 +1,152 @@
+/* === 模块索引 · 自动推断（静态扫描还原后代码生成，非原始源码注释） ===
+ * 源文件: polaris-vendor/polaris-cjk-dice.js
+ * 中文文案: [polaris-cjk-dice] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先, 鬼灭之刃, cjkDiceSimilarity 自测失败:相同字符串应返回 1
+ * 说明: 变量名仍为 _0x... 形式，系 obfuscator.io 遗留；以上线索用于快速定位模块职责。
+ * ==================================================================== */
+(function (_0x4fa95d) {
+  'use strict';
+
+  if (typeof _0x4fa95d === "undefined") {
+    return;
+  }
+  var _0x20fbe3 = _0x4fa95d.cb_polaris;
+  if (!_0x20fbe3 || typeof _0x20fbe3.register !== "function") {
+    console.warn("[polaris-cjk-dice] cb_polaris 命名空间未就绪 — _polaris-init.js 必须先加载");
+    return;
+  }
+  if (_0x20fbe3.scoring && _0x20fbe3.scoring._cjkDiceLoaded === true) {
+    return;
+  }
+  var _0x559bb5 = /[\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u1100-\u11ff]/;
+  function _0x24ff74(_0x24b7ae) {
+    if (typeof _0x24b7ae !== "string" || _0x24b7ae.length === 0) {
+      return false;
+    }
+    return _0x559bb5.test(_0x24b7ae);
+  }
+  function _0x523ccf(_0x3f5607) {
+    if (typeof _0x3f5607 !== "string") {
+      return "";
+    }
+    return _0x3f5607.toLowerCase().replace(/[^\w\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u1100-\u11ff]/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function _0x4b5f42(_0x43a99d) {
+    var _0x332edf = new Set();
+    if (typeof _0x43a99d !== "string" || _0x43a99d.length === 0) {
+      return _0x332edf;
+    }
+    var _0x4b09bb = _0x523ccf(_0x43a99d).replace(/\s/g, "");
+    if (_0x4b09bb.length === 0) {
+      return _0x332edf;
+    }
+    if (_0x4b09bb.length === 1) {
+      _0x332edf.add(_0x4b09bb);
+      return _0x332edf;
+    }
+    for (var _0x4a1ca1 = 0; _0x4a1ca1 < _0x4b09bb.length - 1; _0x4a1ca1++) {
+      _0x332edf.add(_0x4b09bb.charAt(_0x4a1ca1) + _0x4b09bb.charAt(_0x4a1ca1 + 1));
+    }
+    return _0x332edf;
+  }
+  function _0x2cb4d3(_0xe196f6, _0x203af9) {
+    if (!_0xe196f6 || !_0x203af9) {
+      return 0;
+    }
+    if (_0xe196f6.size === 0 || _0x203af9.size === 0) {
+      return 0;
+    }
+    var _0x492c2f = _0xe196f6.size <= _0x203af9.size ? _0xe196f6 : _0x203af9;
+    var _0x2a9cd8 = _0xe196f6.size <= _0x203af9.size ? _0x203af9 : _0xe196f6;
+    var _0x3a1431 = 0;
+    _0x492c2f.forEach(function (_0x2350a9) {
+      if (_0x2a9cd8.has(_0x2350a9)) {
+        _0x3a1431++;
+      }
+    });
+    return _0x3a1431;
+  }
+  function _0xbd967a(_0x258b59, _0x3b4d14) {
+    if (typeof _0x258b59 !== "string" || typeof _0x3b4d14 !== "string") {
+      return 0;
+    }
+    if (_0x258b59.length === 0 && _0x3b4d14.length === 0) {
+      return 1;
+    }
+    if (_0x258b59.length === 0 || _0x3b4d14.length === 0) {
+      return 0;
+    }
+    var _0x4709c6 = _0x523ccf(_0x258b59).replace(/\s/g, "");
+    var _0x4eecf9 = _0x523ccf(_0x3b4d14).replace(/\s/g, "");
+    if (_0x4709c6.length === 0 && _0x4eecf9.length === 0) {
+      return 1;
+    }
+    if (_0x4709c6 === _0x4eecf9) {
+      return 1;
+    }
+    if (_0x4709c6.length === 0 || _0x4eecf9.length === 0) {
+      return 0;
+    }
+    var _0x12b7e9 = _0x4b5f42(_0x258b59);
+    var _0x2f1741 = _0x4b5f42(_0x3b4d14);
+    if (_0x12b7e9.size === 0 || _0x2f1741.size === 0) {
+      return 0;
+    }
+    var _0x264201 = _0x2cb4d3(_0x12b7e9, _0x2f1741);
+    return _0x264201 * 2 / (_0x12b7e9.size + _0x2f1741.size);
+  }
+  function _0x1783e6(_0x222c7f, _0x27137b) {
+    if (typeof _0x222c7f !== "string" || typeof _0x27137b !== "string") {
+      return 0;
+    }
+    if (_0x222c7f.length === 0 || _0x27137b.length === 0) {
+      return 0;
+    }
+    if (_0x222c7f === _0x27137b) {
+      return 1;
+    }
+    if (typeof _0x4fa95d.cbJaroWinkler === "function") {
+      try {
+        return _0x4fa95d.cbJaroWinkler(_0x222c7f, _0x27137b);
+      } catch (_0x16def0) {}
+    }
+    if (_0x222c7f.indexOf(_0x27137b) >= 0 || _0x27137b.indexOf(_0x222c7f) >= 0) {
+      return 0.85;
+    }
+    return 0;
+  }
+  function _0x1e8ffa(_0x5284ef, _0x308a18) {
+    if (typeof _0x5284ef !== "string" || typeof _0x308a18 !== "string") {
+      return 0;
+    }
+    if (_0x5284ef.length === 0 || _0x308a18.length === 0) {
+      return 0;
+    }
+    var _0x5a120a = _0x24ff74(_0x5284ef);
+    var _0x251c2b = _0x24ff74(_0x308a18);
+    if (!_0x5a120a && !_0x251c2b) {
+      return _0x1783e6(_0x5284ef, _0x308a18);
+    }
+    var _0x49993 = _0xbd967a(_0x5284ef, _0x308a18);
+    var _0x260121 = _0x1783e6(_0x523ccf(_0x5284ef), _0x523ccf(_0x308a18));
+    return Math.max(_0x49993, _0x260121 * 0.95);
+  }
+  _0x20fbe3.scoring.cjkDiceSimilarity = _0xbd967a;
+  _0x20fbe3.scoring.smartSimilarity = _0x1e8ffa;
+  _0x20fbe3.scoring.containsCJK = _0x24ff74;
+  _0x20fbe3.scoring.bigramSet = _0x4b5f42;
+  _0x20fbe3.scoring._cjkDiceLoaded = true;
+  _0x20fbe3.register("polaris-cjk-dice", async function () {
+    if (_0xbd967a("鬼灭之刃", "鬼灭之刃") !== 1) {
+      throw new Error("cjkDiceSimilarity 自测失败:相同字符串应返回 1");
+    }
+    if (_0xbd967a("", "") !== 1) {
+      throw new Error("cjkDiceSimilarity 自测失败:空串相等应返回 1");
+    }
+    if (_0x24ff74("Inception") !== false) {
+      throw new Error("containsCJK 自测失败:纯 ASCII 应返回 false");
+    }
+    if (_0x24ff74("鬼灭") !== true) {
+      throw new Error("containsCJK 自测失败:含 CJK 应返回 true");
+    }
+  });
+})(typeof window !== "undefined" ? window : this);
